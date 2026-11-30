@@ -3,6 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { Button, Divider, HelperText, IconButton, Snackbar, Text, TextInput, useTheme } from 'react-native-paper';
 
+import { InfoDialog } from '@/components/InfoDialog';
 import { PackageConfirmDialog } from '@/components/PackageConfirmDialog';
 import { Panel } from '@/components/Panel';
 import { PrimaryIconButton } from '@/components/PrimaryIconButton';
@@ -16,9 +17,12 @@ import {
   type Package,
   type ToPayItem,
 } from '@/api/packages';
-import { errorMessage, useLazySearchPackagesQuery } from '@/store/api';
+import { useAppDispatch, useAppSelector } from '@/store';
+import { packageApplications } from '@/api/payments';
+import { errorMessage, useApplyPaymentMutation, useLazySearchPackagesQuery } from '@/store/api';
+import { clearSelectedPayments } from '@/store/paymentsSlice';
 import { fontFamilies, shadows } from '@/theme';
-import { formatMoney } from '@/utils/format';
+import { formatMoney, truncate } from '@/utils/format';
 import {
   MIN_PARCEL_NUMBER_LENGTH,
   type ParcelNumberKind,
@@ -28,6 +32,13 @@ import {
 
 /** The To Pay list shows this many rows; any more scroll inside the list. */
 const VISIBLE_ROWS = 5;
+
+/** Newest package (highest id) first. Ids are package ids as text; non-numeric ones go last. */
+const sortToPay = (items: ToPayItem[]) =>
+  [...items].sort((a, b) => (Number(b.id) || -Infinity) - (Number(a.id) || -Infinity));
+
+/** Payor names in the To Pay list are cut to this many characters, then "...". */
+const MAX_NAME_LENGTH = 18;
 
 /** From this window width up (desktop / tablet), rows get a visible Delete button instead of swipe. */
 const WIDE_LAYOUT = 768;
@@ -58,8 +69,26 @@ export default function ApplyPaymentScreen() {
   const trimmed = number.trim();
   const isError = result?.type === 'error';
 
+  // Several payments selected on the Payments screen: they can only go towards ONE package.
+  // One payment (or none): any number of packages.
+  const selectedPaymentIds = useAppSelector((state) => state.payments.selectedPaymentIds);
+  const selectedAvailable = useAppSelector((state) => state.payments.selectedAvailable);
+  const userName = useAppSelector((state) => state.auth.session?.user.userName ?? '');
+  const selectedPaymentCount = selectedPaymentIds.length;
+  const dispatch = useAppDispatch();
+  const [applyPayment, { isLoading: applying }] = useApplyPaymentMutation();
+  const onePackageOnly = selectedPaymentCount > 1;
+  const limitReached = onePackageOnly && items.length >= 1;
+  const limitMessage = 'You can only add one payable if you selected multiple payments.';
+  const [info, setInfo] = useState(''); // Message for the info pop-up; empty = hidden.
+  const [errorPopup, setErrorPopup] = useState(''); // Message for the error pop-up.
+
   const check = () => {
     if (!trimmed) return;
+    if (limitReached) {
+      setInfo(limitMessage);
+      return;
+    }
     if (trimmed.length < MIN_PARCEL_NUMBER_LENGTH) {
       setResult({ type: 'error', message: 'Invalid box number or tracking number' });
       return;
@@ -76,6 +105,9 @@ export default function ApplyPaymentScreen() {
       .then((response) => {
         const found = packagesFromResponse(response);
         if (found.length === 0) {
+          // Development builds only: show what the server sent, to tell "nothing found" apart
+          // from a response shape the app doesn't read.
+          if (__DEV__) console.log('[package/filter] no packages read from response:', response);
           setResult({ type: 'error', message: `No unpaid packages for ${what}` });
           return;
         }
@@ -86,7 +118,8 @@ export default function ApplyPaymentScreen() {
           setNotice(`The package for ${what} is already in the list.`);
           return;
         }
-        setToConfirm(fresh);
+        // Only one package allowed: ask about the first one only.
+        setToConfirm(onePackageOnly ? fresh.slice(0, 1) : fresh);
       })
       .catch((error) => setResult({ type: 'error', message: errorMessage(error) }));
   };
@@ -96,14 +129,56 @@ export default function ApplyPaymentScreen() {
   const confirmYes = () => {
     const [pkg, ...rest] = toConfirm;
     if (!pkg) return;
+    if (limitReached) {
+      setToConfirm([]);
+      setInfo(limitMessage);
+      return;
+    }
     const item = toPayItemFromPackage(pkg);
-    setItems((prev) => (prev.some((i) => i.id === item.id) ? prev : [...prev, item]));
+    setItems((prev) => (prev.some((i) => i.id === item.id) ? prev : sortToPay([...prev, item])));
     setNumber('');
     setResult(null);
     setNotice(`Added ${item.fullName}.`);
-    setToConfirm(rest);
+    setToConfirm(onePackageOnly ? [] : rest);
   };
   const confirmNo = () => setToConfirm((prev) => prev.slice(1));
+
+  // Apply Payment: the payables can't be more than the selected payments' available amounts.
+  // One payment selected: apply it to every package in the list (POST /payment/apply).
+  const apply = async () => {
+    const totalSelected = selectedPaymentIds.reduce((sum, id) => sum + (Number(selectedAvailable[id]) || 0), 0);
+    if (selectedPaymentCount === 0) {
+      setInfo('Select a payment on the Payments screen first.');
+      return;
+    }
+    if (totalPayable > totalSelected) {
+      setErrorPopup('Selected payable exceeds the amount of the selected payment.');
+      return;
+    }
+    if (selectedPaymentCount > 1) {
+      // TODO: several payments -> one package (the API also has POST /payment/apply/multiple).
+      setInfo('Applying several payments isn’t set up yet.');
+      return;
+    }
+    const missingId = items.find((item) => item.recordId == null);
+    if (missingId) {
+      setErrorPopup(`Can’t apply to ${missingId.fullName}: the server sent no id for this package.`);
+      return;
+    }
+    const body = packageApplications(
+      selectedPaymentIds[0],
+      items.map((item) => ({ recordId: item.recordId as number, amount: item.amount })),
+      userName,
+    );
+    try {
+      await applyPayment(body).unwrap();
+      setItems([]);
+      dispatch(clearSelectedPayments()); // Their available amounts have changed.
+      setNotice('Payment applied.');
+    } catch (error) {
+      setErrorPopup(errorMessage(error));
+    }
+  };
 
   const remove = (item: ToPayItem) => {
     setItems((prev) => prev.filter((i) => i.id !== item.id));
@@ -118,6 +193,8 @@ export default function ApplyPaymentScreen() {
       : undefined;
 
   const muted = { color: theme.colors.onSurfaceVariant };
+  // Sum of the payables of every package in the To Pay list.
+  const totalPayable = items.reduce((sum, item) => sum + item.amount, 0);
 
   return (
     <View style={styles.fill}>
@@ -156,12 +233,25 @@ export default function ApplyPaymentScreen() {
             <Text variant="titleMedium" accessibilityRole="header" style={styles.sectionTitle}>
               To Pay
             </Text>
-            {items.length > 0 && !isWide && (
-              <Text variant="bodySmall" style={muted}>
-                Swipe left on a row to delete it
+            <View style={styles.total} accessibilityLiveRegion="polite">
+              <Text variant="titleSmall" style={muted}>
+                Total Payable:
               </Text>
-            )}
+              <Text variant="titleMedium" style={[styles.totalValue, { color: theme.colors.error }]}>
+                {formatMoney(totalPayable)}
+              </Text>
+            </View>
           </View>
+          {items.length > 0 && !isWide && (
+            <Text variant="bodySmall" style={muted}>
+              Swipe left on a row to delete it
+            </Text>
+          )}
+          {onePackageOnly && (
+            <Text variant="bodySmall" style={muted}>
+              {selectedPaymentCount} payments selected: only one package can be added.
+            </Text>
+          )}
           <Panel>
             {items.length === 0 ? (
               <Text variant="bodyMedium" style={[styles.empty, muted]}>
@@ -209,8 +299,9 @@ export default function ApplyPaymentScreen() {
 
         <Button
           mode="contained"
-          onPress={() => setNotice('Applying payments isn’t set up yet.')}
-          disabled={items.length === 0}
+          onPress={apply}
+          loading={applying}
+          disabled={items.length === 0 || applying}
           style={[styles.applyButton, items.length > 0 && { boxShadow: shadows.button }]}
           contentStyle={styles.applyButtonContent}
           labelStyle={styles.applyButtonLabel}
@@ -219,6 +310,8 @@ export default function ApplyPaymentScreen() {
         </Button>
       </Screen>
 
+      <InfoDialog message={info} onDismiss={() => setInfo('')} />
+      <InfoDialog message={errorPopup} onDismiss={() => setErrorPopup('')} tone="error" />
       <PackageConfirmDialog pkg={toConfirm[0] ?? null} onYes={confirmYes} onNo={confirmNo} />
       <Snackbar visible={!!notice} onDismiss={() => setNotice('')} duration={2500}>
         {notice}
@@ -233,8 +326,8 @@ function ToPayRowContent({ item }: { item: ToPayItem }) {
   return (
     <>
       <View style={styles.rowText}>
-        <Text variant="bodyLarge" numberOfLines={1} style={styles.name}>
-          {item.fullName}
+        <Text variant="bodyLarge" numberOfLines={1} style={styles.name} accessibilityLabel={item.fullName}>
+          {truncate(item.fullName, MAX_NAME_LENGTH)}
         </Text>
         <Text variant="bodySmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant }}>
           {parcelNumberLabel(parcelNumberKind(item.number))}: {item.number}
@@ -254,6 +347,8 @@ const styles = StyleSheet.create({
   section: { gap: 10 },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   sectionTitle: { fontFamily: fontFamilies.semibold },
+  total: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  totalValue: { fontFamily: fontFamilies.semibold, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingVertical: 14 },
   rowWide: { paddingRight: 12 }, // The Delete button brings its own padding.
   deleteButton: { margin: 0 },

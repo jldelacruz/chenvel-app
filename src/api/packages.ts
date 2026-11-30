@@ -48,6 +48,8 @@ export const packageDestination = (pkg: Package): string =>
 /** A row in Apply Payment's To Pay list. */
 export type ToPayItem = {
   id: string;
+  /** The package's numeric id (`recordId` when applying a payment); null if the server sent none. */
+  recordId: number | null;
   fullName: string;
   number: string; // Box number (has letters) or tracking number (digits only).
   amount: number;
@@ -56,13 +58,21 @@ export type ToPayItem = {
 /** The server may send the list directly or wrapped in an object (e.g. `{ data: [...] }`). */
 export const packagesFromResponse = (response: unknown): Package[] => {
   if (Array.isArray(response)) return response;
-  const wrapped = response as { data?: unknown } | null;
-  return Array.isArray(wrapped?.data) ? wrapped.data : [];
+  if (!response || typeof response !== 'object') return [];
+  // A list wrapped in an object: `{ data: [...] }`, `{ Data: [...] }`, `{ items: [...] }`, ...
+  const wrapped = response as Record<string, unknown>;
+  for (const key of ['data', 'Data', 'items', 'Items', 'result', 'Result', 'records', 'Records']) {
+    if (Array.isArray(wrapped[key])) return wrapped[key] as Package[];
+  }
+  // A single package on its own.
+  if ('senderFullName' in wrapped || 'boxno' in wrapped) return [wrapped as Package];
+  return [];
 };
 
 export const toPayItemFromPackage = (pkg: Package): ToPayItem => ({
   // Without an id, fall back to the package's details so the same one still isn't added twice.
   id: String(pkg.id ?? `${pkg.boxno}|${pkg.senderFullName}|${pkg.payable}`),
+  recordId: pkg.id != null && pkg.id !== '' && Number.isInteger(Number(pkg.id)) ? Number(pkg.id) : null,
   fullName: pkg.senderFullName,
   number: pkg.boxno,
   amount: Number(pkg.payable) || 0,

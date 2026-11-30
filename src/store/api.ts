@@ -7,13 +7,14 @@ import {
 } from '@reduxjs/toolkit/query/react';
 
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/config';
-import type { PackageFilter, PackageListFilter, PackagesResponse } from '@/api/packages';
-import type { Payment, PaymentFilter } from '@/api/payments';
-import type { EmptyBoxesResponse, EmptyBoxFilter } from '@/api/emptyBoxes';
+import type { PackageFilter, PackageListFilter, PackageListItem, PackagesResponse } from '@/api/packages';
+import type { Payment, PaymentApplication, PaymentFilter } from '@/api/payments';
+import type { EmptyBoxesResponse, EmptyBoxFilter, EmptyBoxOrder } from '@/api/emptyBoxes';
 import type { CreditLimit, NamedItem, Town } from '@/api/lookups';
 import type {
   LastPickup,
   NewPickup,
+  Pickup,
   PickupFilter,
   PickupRecord,
   PickupsResponse,
@@ -44,6 +45,16 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   return result;
 };
 
+/**
+ * Newest first (highest id on top). The API has no sort option, so this sorts the rows of each
+ * page only; which rows land on which page is still up to the server.
+ */
+const byIdDesc = <T extends { id: number }>(rows: T[]): T[] => [...rows].sort((a, b) => b.id - a.id);
+const pageByIdDesc = <T extends { id: number }>(page: { data: T[]; total: number }) => ({
+  ...page,
+  data: byIdDesc(page.data ?? []),
+});
+
 export type PaymentsArgs = { filter: PaymentFilter; start: number; length: number };
 /** One page of payments. The API sends no total count, so `hasMore` says whether a next page exists. */
 export type PaymentsPage = { rows: Payment[]; hasMore: boolean };
@@ -61,7 +72,7 @@ export type EmptyBoxesArgs = { filter: EmptyBoxFilter; start: number; length: nu
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Pickups', 'Pickup'],
+  tagTypes: ['Pickups', 'Pickup', 'Payments'],
   keepUnusedDataFor: 300,
   refetchOnMountOrArgChange: 30,
   endpoints: (build) => ({
@@ -72,9 +83,16 @@ export const api = createApi({
         params: { ...filter, start, length: length + 1 },
       }),
       transformResponse: (rows: Payment[], _meta, { length }) => ({
-        rows: rows.slice(0, length),
+        rows: byIdDesc(rows.slice(0, length)),
         hasMore: rows.length > length,
       }),
+      providesTags: ['Payments'],
+    }),
+    // POST /payment/apply with one entry per package. Success reloads the payments table, since
+    // the payments' available amounts change.
+    applyPayment: build.mutation<unknown, PaymentApplication[]>({
+      query: (body) => ({ url: '/payment/apply', method: 'POST', body }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Payments']),
     }),
     // GET /pickup/filter?...filter&start=0&length=10 -> { data: Pickup[], total: number }
     getPickups: build.query<PickupsResponse, PickupsArgs>({
@@ -82,6 +100,7 @@ export const api = createApi({
         url: '/pickup/filter',
         params: { ...filter, start, length },
       }),
+      transformResponse: pageByIdDesc<Pickup>,
       providesTags: ['Pickups'],
     }),
     // Saving a pickup reloads the pickups table.
@@ -138,6 +157,7 @@ export const api = createApi({
         url: '/package/getAll',
         params: { ...filter, start, length },
       }),
+      transformResponse: pageByIdDesc<PackageListItem>,
     }),
     // GET /emptybox/getAll?...filter&start=0&length=10 -> { data: EmptyBoxOrder[], total: number }
     getEmptyBoxes: build.query<EmptyBoxesResponse, EmptyBoxesArgs>({
@@ -145,6 +165,7 @@ export const api = createApi({
         url: '/emptybox/getAll',
         params: { ...filter, start, length },
       }),
+      transformResponse: pageByIdDesc<EmptyBoxOrder>,
     }),
     // Response shape not known yet, so it stays `unknown` until it has been logged and typed.
     // e.g. /package/filter?PaymentStatus=UNPAID&SearchBy=Box%20Number&SearchValue=114EB194&Start=0&Length=10
@@ -159,6 +180,7 @@ export const api = createApi({
 
 export const {
   useGetPaymentsQuery,
+  useApplyPaymentMutation,
   useGetPickupsQuery,
   useAddPickupMutation,
   useGetPickupQuery,

@@ -4,23 +4,44 @@ import { logout } from './authSlice';
 
 type PaymentsState = {
   /**
-   * The payment (its `id`) picked in the Payments table, which opens Apply Payment for it.
-   * null when Apply Payment was opened from Home instead. Kept in memory only.
+   * Ids of the payments ticked in the Payments table, in the order they were selected.
+   * Emptied when Payments or Apply Payment is opened from Home. Kept in memory only.
    */
-  selectedPaymentId: number | null;
+  selectedPaymentIds: number[];
+  /**
+   * Available amount (`excess`) of each selected payment, by id. Saved when the row is ticked,
+   * because selected rows may be on other pages that are no longer loaded.
+   */
+  selectedAvailable: Record<number, number>;
 };
 
-const initialState: PaymentsState = { selectedPaymentId: null };
+const initialState: PaymentsState = { selectedPaymentIds: [], selectedAvailable: {} };
+
+/** A payment to select: its id and its available amount. */
+type SelectedPayment = { id: number; available: number };
 
 const paymentsSlice = createSlice({
   name: 'payments',
   initialState,
   reducers: {
-    selectPayment(state, action: PayloadAction<number>) {
-      state.selectedPaymentId = action.payload;
+    /** Adds the payment to the selection (no change if it is already selected). */
+    selectPayment(state, { payload }: PayloadAction<SelectedPayment>) {
+      if (state.selectedPaymentIds.includes(payload.id)) return;
+      state.selectedPaymentIds.push(payload.id);
+      state.selectedAvailable[payload.id] = payload.available;
     },
-    clearSelectedPayment(state) {
-      state.selectedPaymentId = null;
+    /** Selects the payment, or unselects it if it was already selected. */
+    togglePayment(state, { payload }: PayloadAction<SelectedPayment>) {
+      if (state.selectedPaymentIds.includes(payload.id)) {
+        state.selectedPaymentIds = state.selectedPaymentIds.filter((id) => id !== payload.id);
+        delete state.selectedAvailable[payload.id];
+      } else {
+        state.selectedPaymentIds.push(payload.id);
+        state.selectedAvailable[payload.id] = payload.available;
+      }
+    },
+    clearSelectedPayments() {
+      return initialState;
     },
   },
   extraReducers: (builder) => {
@@ -29,5 +50,5 @@ const paymentsSlice = createSlice({
   },
 });
 
-export const { selectPayment, clearSelectedPayment } = paymentsSlice.actions;
+export const { selectPayment, togglePayment, clearSelectedPayments } = paymentsSlice.actions;
 export default paymentsSlice.reducer;

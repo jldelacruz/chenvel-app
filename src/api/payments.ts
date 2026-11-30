@@ -59,3 +59,47 @@ export const defaultPaymentFilter = (user: UserCredential, payorSearch = ''): Pa
   agentId: user.agentId,
   companyId: user.companyId,
 });
+
+/** One entry of the body of POST /payment/apply (PaymentLogFormModel): part of a payment applied to a package. */
+export type PaymentApplication = {
+  paymentModuleId: number;
+  paymentId: number;
+  recordId: number;
+  moduleId: number;
+  type: 'PACKAGE';
+  amount: number;
+  discount: number;
+  discountedAmount: number;
+  commission: number;
+  action: 'apply';
+  createdBy: string;
+  dateCreated: string; // ISO date-time
+  excludeCommission: boolean;
+};
+
+/** Fixed module ids the server expects when applying a payment to packages. */
+const PAYMENT_MODULE_ID = 6151;
+const PACKAGE_MODULE_ID = 6229;
+
+/** The POST /payment/apply body for applying one payment to several packages (one entry per package). */
+export const packageApplications = (
+  paymentId: number,
+  packages: { recordId: number; amount: number }[],
+  userName: string,
+  now = new Date(),
+): PaymentApplication[] =>
+  packages.map((pkg) => ({
+    paymentModuleId: PAYMENT_MODULE_ID,
+    paymentId,
+    recordId: pkg.recordId,
+    moduleId: PACKAGE_MODULE_ID,
+    type: 'PACKAGE',
+    amount: pkg.amount,
+    discount: 0,
+    discountedAmount: pkg.amount,
+    commission: 0,
+    action: 'apply',
+    createdBy: userName,
+    dateCreated: now.toISOString(),
+    excludeCommission: false,
+  }));

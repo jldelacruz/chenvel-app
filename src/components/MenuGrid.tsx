@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Icon, Text, useTheme } from 'react-native-paper';
 
 import { useAppDispatch } from '@/store';
-import { clearSelectedPayment } from '@/store/paymentsSlice';
+import { clearSelectedPayments } from '@/store/paymentsSlice';
 import { fontFamilies, shadows } from '@/theme';
 
 type MenuItem = {
@@ -53,7 +53,7 @@ export function MenuGrid() {
           // navigate (not push) reuses the page that the prefetch above already built.
           onPress={() => {
             // Opened from Home, so not for a payment picked in the Payments table.
-            dispatch(clearSelectedPayment());
+            dispatch(clearSelectedPayments());
             router.navigate(item.href);
           }}
           accessibilityRole="button"
