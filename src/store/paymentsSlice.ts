@@ -1,4 +1,4 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 import { logout } from './authSlice';
 
@@ -24,12 +24,6 @@ const paymentsSlice = createSlice({
   name: 'payments',
   initialState,
   reducers: {
-    /** Adds the payment to the selection (no change if it is already selected). */
-    selectPayment(state, { payload }: PayloadAction<SelectedPayment>) {
-      if (state.selectedPaymentIds.includes(payload.id)) return;
-      state.selectedPaymentIds.push(payload.id);
-      state.selectedAvailable[payload.id] = payload.available;
-    },
     /** Selects the payment, or unselects it if it was already selected. */
     togglePayment(state, { payload }: PayloadAction<SelectedPayment>) {
       if (state.selectedPaymentIds.includes(payload.id)) {
@@ -50,5 +44,16 @@ const paymentsSlice = createSlice({
   },
 });
 
-export const { selectPayment, togglePayment, clearSelectedPayments } = paymentsSlice.actions;
+export const { togglePayment, clearSelectedPayments } = paymentsSlice.actions;
 export default paymentsSlice.reducer;
+
+// Selectors. Typed against this slice only, so this file doesn't import the store (no cycle).
+type State = { payments: PaymentsState };
+
+export const selectSelectedPaymentIds = (state: State) => state.payments.selectedPaymentIds;
+
+/** Sum of the selected payments' available amounts (including ones on other pages). */
+export const selectSelectedAvailableTotal = createSelector(
+  [selectSelectedPaymentIds, (state: State) => state.payments.selectedAvailable],
+  (ids, available) => ids.reduce((sum, id) => sum + (Number(available[id]) || 0), 0),
+);

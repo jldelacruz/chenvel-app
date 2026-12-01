@@ -1,5 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { Button, Dialog, Icon, Portal, Text, useTheme } from 'react-native-paper';
+import { Button, Dialog, Icon, Text, useTheme } from 'react-native-paper';
+
+import { AppDialog } from './AppDialog';
 
 type Props = {
   /** The message to show; the dialog is hidden while this is empty. */
@@ -12,36 +14,29 @@ type Props = {
 /** Small pop-up with an info (or error) icon, a message and an "Ok" button. */
 export function InfoDialog({ message, onDismiss, tone = 'info' }: Props) {
   const theme = useTheme();
+  const isError = tone === 'error';
   return (
-    <Portal>
-      <Dialog
-        visible={!!message}
-        onDismiss={onDismiss}
-        style={[styles.dialog, { backgroundColor: theme.colors.surface }]}
-      >
-        <Dialog.Content style={styles.content}>
-          <Icon
-            source={tone === 'error' ? 'alert-circle-outline' : 'information-outline'}
-            size={26}
-            color={tone === 'error' ? theme.colors.error : theme.colors.primary}
-          />
-          <Text variant="bodyLarge" style={styles.message} accessibilityRole="alert">
-            {message}
-          </Text>
-        </Dialog.Content>
-        <Dialog.Actions>
-          <Button mode="contained" onPress={onDismiss} style={styles.button}>
-            Ok
-          </Button>
-        </Dialog.Actions>
-      </Dialog>
-    </Portal>
+    <AppDialog visible={!!message} onDismiss={onDismiss} maxWidth={420}>
+      <Dialog.Content style={styles.content}>
+        <Icon
+          source={isError ? 'alert-circle-outline' : 'information-outline'}
+          size={26}
+          color={isError ? theme.colors.error : theme.colors.primary}
+        />
+        <Text variant="bodyLarge" style={styles.message} accessibilityRole="alert">
+          {message}
+        </Text>
+      </Dialog.Content>
+      <Dialog.Actions>
+        <Button mode="contained" onPress={onDismiss} style={styles.button}>
+          Ok
+        </Button>
+      </Dialog.Actions>
+    </AppDialog>
   );
 }
 
 const styles = StyleSheet.create({
-  // Same shape as the package confirmation pop-up (Paper's default corners are pill-like here).
-  dialog: { maxWidth: 420, width: '90%', alignSelf: 'center', borderRadius: 16 },
   content: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingTop: 8 },
   message: { flex: 1, paddingTop: 2 },
   button: { minWidth: 88 },

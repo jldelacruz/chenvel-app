@@ -81,11 +81,15 @@ export type PaymentApplication = {
 const PAYMENT_MODULE_ID = 6151;
 const PACKAGE_MODULE_ID = 6229;
 
-/** The POST /payment/apply body for applying one payment to several packages (one entry per package). */
+/**
+ * The POST /payment/apply body for applying one payment to several packages (one entry per
+ * package). `commission` goes on every entry.
+ */
 export const packageApplications = (
   paymentId: number,
   packages: { recordId: number; amount: number }[],
   userName: string,
+  commission = 0,
   now = new Date(),
 ): PaymentApplication[] =>
   packages.map((pkg) => ({
@@ -97,7 +101,7 @@ export const packageApplications = (
     amount: pkg.amount,
     discount: 0,
     discountedAmount: pkg.amount,
-    commission: 0,
+    commission,
     action: 'apply',
     createdBy: userName,
     dateCreated: now.toISOString(),

@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { Icon, Menu, Text, useTheme } from 'react-native-paper';
 
+import { useCompactLayout } from '@/hooks/useCompactLayout';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { logout } from '@/store/authSlice';
 import { fontFamilies } from '@/theme';
@@ -18,15 +19,14 @@ export function UserMenu() {
   const theme = useTheme();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.session?.user);
-  const { width, height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
   // Some accounts (e.g. admin) have no agent name, so fall back to the username.
   const displayName = user?.agentName?.trim() || user?.userName || '';
-  // Phones and portrait (vertical) windows: only the icon in the top bar; the name moves to the
-  // top of the dropdown instead.
-  const narrow = width < 600 || height > width;
+  // Phones and portrait windows: only the icon in the top bar; the name moves to the top of the
+  // dropdown instead.
+  const narrow = useCompactLayout();
 
   const anchor = (
     <Pressable
