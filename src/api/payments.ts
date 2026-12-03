@@ -81,6 +81,30 @@ export type PaymentApplication = {
 const PAYMENT_MODULE_ID = 6151;
 const PACKAGE_MODULE_ID = 6229;
 
+/** One entry: `amount` of payment `paymentId` applied to package `recordId`. */
+const packageApplication = (
+  paymentId: number,
+  recordId: number,
+  amount: number,
+  commission: number,
+  userName: string,
+  now: Date,
+): PaymentApplication => ({
+  paymentModuleId: PAYMENT_MODULE_ID,
+  paymentId,
+  recordId,
+  moduleId: PACKAGE_MODULE_ID,
+  type: 'PACKAGE',
+  amount,
+  discount: 0,
+  discountedAmount: amount,
+  commission,
+  action: 'apply',
+  createdBy: userName,
+  dateCreated: now.toISOString(),
+  excludeCommission: false,
+});
+
 /**
  * The POST /payment/apply body for applying one payment to several packages (one entry per
  * package). `commission` goes on every entry.
@@ -92,18 +116,28 @@ export const packageApplications = (
   commission = 0,
   now = new Date(),
 ): PaymentApplication[] =>
-  packages.map((pkg) => ({
-    paymentModuleId: PAYMENT_MODULE_ID,
-    paymentId,
-    recordId: pkg.recordId,
-    moduleId: PACKAGE_MODULE_ID,
-    type: 'PACKAGE',
-    amount: pkg.amount,
-    discount: 0,
-    discountedAmount: pkg.amount,
-    commission,
-    action: 'apply',
-    createdBy: userName,
-    dateCreated: now.toISOString(),
-    excludeCommission: false,
-  }));
+  packages.map((pkg) => packageApplication(paymentId, pkg.recordId, pkg.amount, commission, userName, now));
+
+/**
+ * The POST /payment/apply body for paying ONE package with several payments: the payment with
+ * the smallest available amount is used first, then the next smallest, and so on until the
+ * payable is covered (one entry per payment used). No commission.
+ * Returns null if the payments' available amounts together don't cover the payable.
+ */
+export const splitAcrossPayments = (
+  payments: { id: number; available: number }[],
+  pkg: { recordId: number; amount: number },
+  userName: string,
+  now = new Date(),
+): PaymentApplication[] | null => {
+  const entries: PaymentApplication[] = [];
+  let remaining = pkg.amount;
+  for (const payment of [...payments].sort((a, b) => a.available - b.available)) {
+    if (remaining <= 0) break;
+    const part = Math.min(payment.available, remaining);
+    if (part <= 0) continue; // Nothing left on this payment.
+    entries.push(packageApplication(payment.id, pkg.recordId, part, 0, userName, now));
+    remaining = Math.round((remaining - part) * 100) / 100; // Avoid floating-point leftovers.
+  }
+  return remaining > 0 ? null : entries;
+};

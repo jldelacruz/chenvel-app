@@ -52,6 +52,12 @@ type State = { payments: PaymentsState };
 
 export const selectSelectedPaymentIds = (state: State) => state.payments.selectedPaymentIds;
 
+/** The selected payments with their available amounts, in the order they were selected. */
+export const selectSelectedPayments = createSelector(
+  [selectSelectedPaymentIds, (state: State) => state.payments.selectedAvailable],
+  (ids, available) => ids.map((id) => ({ id, available: Number(available[id]) || 0 })),
+);
+
 /** Sum of the selected payments' available amounts (including ones on other pages). */
 export const selectSelectedAvailableTotal = createSelector(
   [selectSelectedPaymentIds, (state: State) => state.payments.selectedAvailable],

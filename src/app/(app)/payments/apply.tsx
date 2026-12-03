@@ -9,7 +9,7 @@ import {
   type Package,
   type ToPayItem,
 } from '@/api/packages';
-import { packageApplications } from '@/api/payments';
+import { packageApplications, splitAcrossPayments, type PaymentApplication } from '@/api/payments';
 import { AmountDialog } from '@/components/AmountDialog';
 import { BlockButton } from '@/components/BlockButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -32,6 +32,7 @@ import {
   clearSelectedPayments,
   selectSelectedAvailableTotal,
   selectSelectedPaymentIds,
+  selectSelectedPayments,
 } from '@/store/paymentsSlice';
 import { fontFamilies } from '@/theme';
 import { MIN_PARCEL_NUMBER_LENGTH, parcelNumberKind, parcelNumberLabel } from '@/utils/parcelNumber';
@@ -60,6 +61,7 @@ export default function ApplyPaymentScreen() {
   const userName = useAppSelector((state) => state.auth.session?.user.userName ?? '');
   const selectedPaymentIds = useAppSelector(selectSelectedPaymentIds);
   const totalSelected = useAppSelector(selectSelectedAvailableTotal);
+  const selectedPayments = useAppSelector(selectSelectedPayments);
 
   const trimmed = number.trim();
   const isError = result?.type === 'error';
@@ -129,10 +131,13 @@ export default function ApplyPaymentScreen() {
     setNotice(`Removed ${item.fullName}.`);
   };
 
-  // Apply Payment: the payables can't be more than the selected payments' available amounts.
-  // One payment selected: ask how much of it to apply, then apply it to every package in the list
-  // (POST /payment/apply). Each package's commission is what is left after paying the packages,
-  // shared equally: (amount - total payable) / number of packages (see commissionPerPackage).
+  // Apply Payment (POST /payment/apply). The payables can't be more than the selected payments'
+  // available amounts.
+  // - One payment: ask how much of it to apply, then apply it to every package in the list. Each
+  //   package's commission is what is left after paying the packages, shared equally:
+  //   (amount - total payable) / number of packages (see commissionPerPackage).
+  // - Several payments (one package): pay the package from the payment with the smallest available
+  //   amount first, then the next, until it is paid (see splitAcrossPayments). No commission.
   const apply = () => {
     if (selectedPaymentIds.length === 0) {
       setInfo('Select a payment on the Payments screen first.');
@@ -142,14 +147,19 @@ export default function ApplyPaymentScreen() {
       setErrorPopup('Selected payable exceeds the amount of the selected payment.');
       return;
     }
-    if (selectedPaymentIds.length > 1) {
-      // TODO: several payments -> one package (the API also has POST /payment/apply/multiple).
-      setInfo('Applying several payments isn’t set up yet.');
-      return;
-    }
     const missing = items.find((item) => item.recordId == null);
     if (missing) {
       setErrorPopup(`Can’t apply to ${missing.fullName}: the server sent no id for this package.`);
+      return;
+    }
+    if (selectedPaymentIds.length > 1) {
+      const [item] = items; // Only one package is allowed with several payments.
+      const body = splitAcrossPayments(selectedPayments, { recordId: item.recordId as number, amount: item.amount }, userName);
+      if (!body) {
+        setErrorPopup('Selected payable exceeds the amount of the selected payment.');
+        return;
+      }
+      void submit(body);
       return;
     }
     // One payment selected: ask how much of it to apply before sending.
@@ -160,7 +170,7 @@ export default function ApplyPaymentScreen() {
   // No: ask for the amount.
   const applyWholeAmount = () => {
     setAskWholeAmount(false);
-    void submit(commissionPerPackage(totalSelected, items));
+    submitOnePayment(commissionPerPackage(totalSelected, items));
   };
   const chooseAmount = () => {
     setAskWholeAmount(false);
@@ -168,14 +178,19 @@ export default function ApplyPaymentScreen() {
   };
   const applyAmount = (amount: number) => {
     setAskAmount(false);
-    void submit(commissionPerPackage(amount, items));
+    submitOnePayment(commissionPerPackage(amount, items));
   };
 
-  /** Sends POST /payment/apply for every package in the list, with `commission` on each entry. */
-  const submit = async (commission: number) => {
+  /** The one selected payment, applied to every package in the list with `commission` on each entry. */
+  const submitOnePayment = (commission: number) => {
     const packages = items.flatMap((item) => (item.recordId == null ? [] : [{ recordId: item.recordId, amount: item.amount }]));
+    void submit(packageApplications(selectedPaymentIds[0], packages, userName, commission));
+  };
+
+  /** Sends POST /payment/apply; on success empties the list and the payment selection. */
+  const submit = async (body: PaymentApplication[]) => {
     try {
-      await applyPayment(packageApplications(selectedPaymentIds[0], packages, userName, commission)).unwrap();
+      await applyPayment(body).unwrap();
       setItems([]);
       dispatch(clearSelectedPayments()); // Their available amounts have changed.
       setNotice('Payment applied.');
