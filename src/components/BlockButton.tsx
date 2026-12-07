@@ -1,29 +1,43 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { Button } from 'react-native-paper';
+import { Button, Icon } from 'react-native-paper';
 
-import { shadows } from '@/theme';
+import { fontFamilies, radii, shadows } from '@/theme';
 
 type Props = {
   onPress: () => void;
   disabled?: boolean;
   /** Shows a spinner in the button (and ignores presses). */
   loading?: boolean;
+  /** Optional 22px icon, e.g. "arrow-right" or "check". */
+  icon?: string;
+  /** Which side the icon goes. Default right. */
+  iconPosition?: 'left' | 'right';
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 };
 
-/** Full-width, tall main action button for the bottom of a screen (e.g. "Apply Payment"). */
-export function BlockButton({ onPress, disabled = false, loading = false, style, children }: Props) {
+/** Main action button: full width, 56 tall, solid blue with a soft blue glow. */
+export function BlockButton({
+  onPress,
+  disabled = false,
+  loading = false,
+  icon,
+  iconPosition = 'right',
+  style,
+  children,
+}: Props) {
   const enabled = !disabled && !loading;
   return (
     <Button
       mode="contained"
       onPress={onPress}
       loading={loading}
+      // Paper draws button icons at 18px; the design wants 22.
+      icon={loading || !icon ? undefined : ({ color }) => <Icon source={icon} size={22} color={color} />}
       disabled={disabled || loading}
       style={[styles.button, enabled && { boxShadow: shadows.button }, style]}
-      contentStyle={styles.content}
+      contentStyle={[styles.content, iconPosition === 'right' && styles.iconRight]}
       labelStyle={styles.label}
     >
       {children}
@@ -32,7 +46,8 @@ export function BlockButton({ onPress, disabled = false, loading = false, style,
 }
 
 const styles = StyleSheet.create({
-  button: { borderRadius: 12 },
-  content: { height: 52 },
-  label: { fontSize: 16 },
+  button: { borderRadius: radii.md },
+  content: { height: 56 },
+  iconRight: { flexDirection: 'row-reverse' },
+  label: { fontSize: 16, lineHeight: 22, fontFamily: fontFamilies.semibold, letterSpacing: 0 },
 });

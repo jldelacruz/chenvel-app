@@ -34,6 +34,7 @@ import {
   useLazyGetTownByIdQuery,
   useLazyGetTownByPostalQuery,
 } from '@/store/api';
+import { fontFamilies, radii, usePalette } from '@/theme';
 import { formatMoney } from '@/utils/format';
 
 import {
@@ -288,17 +289,17 @@ function PickupFormContent({
         footer={footer}
       >
         {locked && (
-          <Banner color={theme.colors.error}>
+          <Banner tone="error">
             This pickup is already {initialValues.status} and can no longer be edited.
           </Banner>
         )}
         {creditLevel === 'warning' && (
-          <Banner color="#B26A00">
+          <Banner tone="warning">
             Please settle your balance before reaching your credit limit. Balance: {formatMoney(payable)}
           </Banner>
         )}
         {creditLevel === 'error' && (
-          <Banner color={theme.colors.error}>
+          <Banner tone="error">
             You have reached your credit limit. Your current balance is {formatMoney(payable)}. To continue, bring
             your balance within your credit limit or make a deposit first.
           </Banner>
@@ -430,7 +431,7 @@ function PickupFormContent({
               error={errors.town}
             />
             {islandCharge !== null && (
-              <Banner color="#B26A00">
+              <Banner tone="warning">
                 This area has an Island Charge of {formatMoney(islandCharge)} per box. Please contact our office.
               </Banner>
             )}
@@ -535,10 +536,20 @@ function Row({ children }: { children: ReactNode }) {
 }
 
 /** Coloured message box (Paper's Banner can't be coloured per message). */
-function Banner({ color, children }: { color: string; children: ReactNode }) {
+function Banner({ tone, children }: { tone: 'warning' | 'error'; children: ReactNode }) {
+  const palette = usePalette();
+  const theme = useTheme();
+  // Tinted background with darker text of the same hue (like the status badges).
+  const colours =
+    tone === 'warning'
+      ? { backgroundColor: palette.warningBg, borderColor: palette.warningBg, color: palette.warning }
+      : { backgroundColor: theme.colors.errorContainer, borderColor: theme.colors.errorContainer, color: theme.colors.onErrorContainer };
   return (
-    <View style={[styles.banner, { backgroundColor: color }]} accessibilityRole="alert">
-      <Text variant="bodyMedium" style={styles.bannerText}>
+    <View
+      style={[styles.banner, { backgroundColor: colours.backgroundColor, borderColor: colours.borderColor }]}
+      accessibilityRole="alert"
+    >
+      <Text variant="bodyMedium" style={[styles.bannerText, { color: colours.color }]}>
         {children}
       </Text>
     </View>
@@ -554,6 +565,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   cell: { flex: 1 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
-  banner: { borderRadius: 8, padding: 12 },
-  bannerText: { color: '#FFFFFF' },
+  banner: { borderRadius: radii.sm, borderWidth: 1, padding: 12 },
+  bannerText: { fontFamily: fontFamilies.medium },
 });

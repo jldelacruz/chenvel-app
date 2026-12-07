@@ -25,6 +25,7 @@ export type Payment = {
   paymentDate: string;
   payor: string;
   amount: number;
+  /** Available amount (not yet applied), as GET /payment/filter calls it. */
   excess: number;
   memo: string;
   method: string;

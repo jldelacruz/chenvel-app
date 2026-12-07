@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { Icon, Menu, Text, useTheme } from 'react-native-paper';
+import { Avatar, Icon, Menu, Text, useTheme } from 'react-native-paper';
 
 import { useCompactLayout } from '@/hooks/useCompactLayout';
-import { useAppDispatch, useAppSelector } from '@/store';
+import { useDisplayName } from '@/hooks/useDisplayName';
+import { useAppDispatch } from '@/store';
 import { logout } from '@/store/authSlice';
-import { fontFamilies } from '@/theme';
+import { fontFamilies, radii, shadows } from '@/theme';
 
 /**
  * Signed-in user's agent name and icon in the top bar; pressing either opens a dropdown with
@@ -18,15 +19,14 @@ import { fontFamilies } from '@/theme';
 export function UserMenu() {
   const theme = useTheme();
   const dispatch = useAppDispatch();
-  const user = useAppSelector((state) => state.auth.session?.user);
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
-  // Some accounts (e.g. admin) have no agent name, so fall back to the username.
-  const displayName = user?.agentName?.trim() || user?.userName || '';
+  const displayName = useDisplayName();
   // Phones and portrait windows: only the icon in the top bar; the name moves to the top of the
   // dropdown instead.
   const narrow = useCompactLayout();
+  const initials = initialsOf(displayName);
 
   const anchor = (
     <Pressable
@@ -47,13 +47,30 @@ export function UserMenu() {
           {displayName}
         </Text>
       ) : null}
-      <Icon source="account-circle-outline" size={28} color={theme.colors.onSurfaceVariant} />
+      {initials ? (
+        <Avatar.Text
+          size={34}
+          label={initials}
+          color={theme.colors.onSecondaryContainer}
+          style={{ backgroundColor: theme.colors.secondaryContainer }}
+          labelStyle={styles.initials}
+        />
+      ) : (
+        <Icon source="account-circle-outline" size={30} color={theme.colors.onSurfaceVariant} />
+      )}
+      {!narrow && <Icon source="chevron-down" size={18} color={theme.colors.onSurfaceVariant} />}
     </Pressable>
   );
   if (!open) return anchor;
 
   return (
-    <Menu visible onDismiss={close} anchor={anchor} anchorPosition="bottom">
+    <Menu
+      visible
+      onDismiss={close}
+      anchor={anchor}
+      anchorPosition="bottom"
+      contentStyle={[styles.menu, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+    >
       {narrow && displayName ? (
         <Menu.Item title={displayName} leadingIcon="account-outline" disabled titleStyle={styles.name} />
       ) : null}
@@ -82,12 +99,23 @@ const styles = StyleSheet.create({
   anchor: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 6,
+    gap: 8,
+    paddingVertical: 4,
     paddingLeft: 8,
     paddingRight: 8,
-    marginRight: 4,
-    borderRadius: 24,
+    marginRight: -8, // Cancels the padding, so the avatar lines up with the page edge.
+    borderRadius: 999,
   },
   name: { fontFamily: fontFamilies.semibold },
+  initials: { fontFamily: fontFamilies.semibold, fontSize: 13, letterSpacing: 0.3 },
+  menu: { borderRadius: radii.md, borderWidth: 1, boxShadow: shadows.dropdown },
 });
+
+/** Up to two initials from a name, e.g. "Juan Dela Cruz" -> "JC", "admin" -> "A". */
+function initialsOf(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
+  const first = Array.from(words[0])[0] ?? '';
+  const last = words.length > 1 ? (Array.from(words[words.length - 1])[0] ?? '') : '';
+  return (first + last).toUpperCase();
+}

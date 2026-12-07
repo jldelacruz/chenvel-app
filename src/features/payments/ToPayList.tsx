@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
-import { Divider, IconButton, Text, useTheme } from 'react-native-paper';
+import { IconButton, Text } from 'react-native-paper';
 
 import type { ToPayItem } from '@/api/packages';
+import { EmptyState } from '@/components/EmptyState';
+import { ListCard } from '@/components/ListCard';
 import { Panel } from '@/components/Panel';
 import { SwipeToDeleteRow } from '@/components/SwipeToDeleteRow';
-import { fontFamilies } from '@/theme';
+import { spacing, usePalette } from '@/theme';
 import { formatMoney, truncate } from '@/utils/format';
 import { parcelNumberKind, parcelNumberLabel } from '@/utils/parcelNumber';
 
@@ -29,9 +31,9 @@ type Props = {
   onRemove: (item: ToPayItem) => void;
 };
 
-/** Apply Payment's "To Pay" list, in a card. Rows are deleted by swiping, or with a button on wide screens. */
+/** Apply Payment's "To Pay" list of compact cards. Cards are deleted by swiping, or with a button on wide screens. */
 export function ToPayList({ items, onRemove }: Props) {
-  const theme = useTheme();
+  const palette = usePalette();
   const deleteButtons = useDeleteButtons();
   // Measured row heights (by id), used to size the list to exactly VISIBLE_ROWS rows.
   const [rowHeights, setRowHeights] = useState<Record<string, number>>({});
@@ -46,80 +48,79 @@ export function ToPayList({ items, onRemove }: Props) {
   if (items.length === 0) {
     return (
       <Panel>
-        <Text variant="bodyMedium" style={[styles.empty, { color: theme.colors.onSurfaceVariant }]}>
-          Nothing to pay.
-        </Text>
+        <EmptyState icon="package-variant" message="Nothing to pay." />
       </Panel>
     );
   }
 
   return (
-    <Panel>
-      {/* Its own scroll area, so a long list scrolls inside the card instead of pushing the
-          Apply Payment button down. nestedScrollEnabled lets it scroll inside the page on Android. */}
-      <ScrollView style={{ maxHeight }} nestedScrollEnabled>
-        {items.map((item, i) => (
-          <View
-            key={item.id}
-            onLayout={(e) => {
-              const height = e.nativeEvent.layout.height;
-              setRowHeights((prev) => (prev[item.id] === height ? prev : { ...prev, [item.id]: height }));
-            }}
-          >
-            {i > 0 && <Divider />}
-            {deleteButtons ? (
-              // Wide screens (usually a mouse): a Delete button on the row instead of swiping.
-              <View style={[styles.row, styles.rowWide]}>
-                <RowContent item={item} />
-                <IconButton
-                  icon="trash-can-outline"
-                  iconColor={theme.colors.error}
-                  size={20}
-                  style={styles.deleteButton}
-                  accessibilityLabel={`Delete ${item.fullName}`}
-                  onPress={() => onRemove(item)}
-                />
-              </View>
-            ) : (
-              <SwipeToDeleteRow onDelete={() => onRemove(item)} deleteLabel={`Delete ${item.fullName}`}>
-                <View style={styles.row}>
-                  <RowContent item={item} />
+    // Its own scroll area, so a long list scrolls inside instead of pushing the page down.
+    // nestedScrollEnabled lets it scroll inside the page on Android.
+    <ScrollView style={{ maxHeight }} nestedScrollEnabled>
+      {items.map((item, i) => (
+        <View
+          key={item.id}
+          // The gap is padding inside the measured view, so it counts towards the list height.
+          style={i > 0 && styles.gap}
+          onLayout={(e) => {
+            const height = e.nativeEvent.layout.height;
+            setRowHeights((prev) => (prev[item.id] === height ? prev : { ...prev, [item.id]: height }));
+          }}
+        >
+          {deleteButtons ? (
+            // Wide screens (usually a mouse): a Delete button on the card instead of swiping.
+            <ToPayCard
+              item={item}
+              trailing={
+                <View style={styles.trailing}>
+                  <Amount item={item} />
+                  <IconButton
+                    icon="trash-can-outline"
+                    iconColor={palette.error}
+                    size={20}
+                    style={styles.deleteButton}
+                    accessibilityLabel={`Delete ${item.fullName}`}
+                    onPress={() => onRemove(item)}
+                  />
                 </View>
-              </SwipeToDeleteRow>
-            )}
-          </View>
-        ))}
-      </ScrollView>
-    </Panel>
+              }
+            />
+          ) : (
+            <SwipeToDeleteRow onDelete={() => onRemove(item)} deleteLabel={`Delete ${item.fullName}`} rounded>
+              <ToPayCard item={item} trailing={<Amount item={item} />} />
+            </SwipeToDeleteRow>
+          )}
+        </View>
+      ))}
+    </ScrollView>
   );
 }
 
-/** Name with box/tracking number underneath, and the amount on the right. */
-function RowContent({ item }: { item: ToPayItem }) {
-  const theme = useTheme();
+/** Compact card: name, the box / tracking number underneath, and the amount on the right. */
+function ToPayCard({ item, trailing }: { item: ToPayItem; trailing: ReactNode }) {
   return (
-    <>
-      <View style={styles.rowText}>
-        <Text variant="bodyLarge" numberOfLines={1} style={styles.name} accessibilityLabel={item.fullName}>
-          {truncate(item.fullName, MAX_NAME_LENGTH)}
-        </Text>
-        <Text variant="bodySmall" numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant }}>
-          {parcelNumberLabel(parcelNumberKind(item.number))}: {item.number}
-        </Text>
-      </View>
-      <Text variant="bodyLarge" style={styles.amount}>
-        {formatMoney(item.amount)}
-      </Text>
-    </>
+    <ListCard
+      icon="package-variant-closed"
+      title={truncate(item.fullName, MAX_NAME_LENGTH)}
+      subtitle={`${parcelNumberLabel(parcelNumberKind(item.number))}: ${item.number}`}
+      trailing={trailing}
+      accessibilityLabel={`${item.fullName}, ${formatMoney(item.amount)}`}
+    />
+  );
+}
+
+function Amount({ item }: { item: ToPayItem }) {
+  const palette = usePalette();
+  return (
+    <Text variant="titleSmall" style={[styles.amount, { color: palette.ink }]}>
+      {formatMoney(item.amount)}
+    </Text>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingVertical: 14 },
-  rowWide: { paddingRight: 12 }, // The Delete button brings its own padding.
+  gap: { paddingTop: spacing.compactCard },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   deleteButton: { margin: 0 },
-  rowText: { flex: 1, gap: 2 },
-  name: { fontFamily: fontFamilies.medium },
-  amount: { fontFamily: fontFamilies.semibold, fontVariant: ['tabular-nums'] },
-  empty: { textAlign: 'center', paddingVertical: 24 },
+  amount: { fontVariant: ['tabular-nums'] },
 });

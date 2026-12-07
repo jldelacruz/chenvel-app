@@ -8,6 +8,10 @@ type Props = {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Icon on the confirm button. Default a check mark. */
+  confirmIcon?: string;
+  /** Icon on the cancel button. Default a close (✕) mark. */
+  cancelIcon?: string;
   onConfirm: () => void;
   onCancel: () => void;
   /** Tapping outside / the back button. Default: same as `onCancel`. */
@@ -24,6 +28,8 @@ export function ConfirmDialog({
   message,
   confirmLabel = 'Continue',
   cancelLabel = 'Cancel',
+  confirmIcon = 'check',
+  cancelIcon = 'close',
   onConfirm,
   onCancel,
   onDismiss = onCancel,
@@ -35,8 +41,10 @@ export function ConfirmDialog({
         <Text variant="bodyMedium">{message}</Text>
       </Dialog.Content>
       <Dialog.Actions>
-        <Button onPress={onCancel}>{cancelLabel}</Button>
-        <Button mode="contained" onPress={onConfirm}>
+        <Button icon={cancelIcon} onPress={onCancel}>
+          {cancelLabel}
+        </Button>
+        <Button mode="contained" icon={confirmIcon} onPress={onConfirm}>
           {confirmLabel}
         </Button>
       </Dialog.Actions>

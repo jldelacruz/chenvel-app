@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { HelperText, Snackbar, Text, TextInput, useTheme } from 'react-native-paper';
+import { HelperText, Snackbar, Text, TextInput } from 'react-native-paper';
 
 import {
   packagesFromResponse,
@@ -14,9 +14,10 @@ import { AmountDialog } from '@/components/AmountDialog';
 import { BlockButton } from '@/components/BlockButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { InfoDialog } from '@/components/InfoDialog';
+import { Panel } from '@/components/Panel';
 import { PrimaryIconButton } from '@/components/PrimaryIconButton';
 import { Screen } from '@/components/Screen';
-import { TotalAmount } from '@/components/TotalAmount';
+import { fieldStyles } from '@/components/TextField';
 import { PackageConfirmDialog } from '@/features/payments/PackageConfirmDialog';
 import { ToPayList, useDeleteButtons } from '@/features/payments/ToPayList';
 import {
@@ -34,14 +35,15 @@ import {
   selectSelectedPaymentIds,
   selectSelectedPayments,
 } from '@/store/paymentsSlice';
-import { fontFamilies } from '@/theme';
+import { fontFamilies, spacing, usePalette } from '@/theme';
+import { formatMoney } from '@/utils/format';
 import { MIN_PARCEL_NUMBER_LENGTH, parcelNumberKind, parcelNumberLabel } from '@/utils/parcelNumber';
 
 /** Result of the last press of +: an error, or which kind of number was entered. */
 type Result = { type: 'error' | 'info'; message: string } | null;
 
 export default function ApplyPaymentScreen() {
-  const theme = useTheme();
+  const palette = usePalette();
   const dispatch = useAppDispatch();
   const swipeToDelete = !useDeleteButtons();
   const [number, setNumber] = useState('');
@@ -199,18 +201,28 @@ export default function ApplyPaymentScreen() {
     }
   };
 
-  const muted = { color: theme.colors.onSurfaceVariant };
+  const muted = { color: palette.muted };
 
   return (
     <View style={styles.fill}>
-      <Screen title="Apply Payment" subtitle="Input box number, tracking number or phone number to apply a payment.">
+      <Screen
+        title="Apply Payment"
+        subtitle="Input box number, tracking number or phone number to apply a payment."
+        footer={
+          <BlockButton onPress={apply} loading={applying} disabled={items.length === 0} icon="check">
+            Apply Payment
+          </BlockButton>
+        }
+      >
         <View>
           <View style={styles.formRow}>
             <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.surface }]}
+              style={[styles.input, { backgroundColor: palette.surface }]}
+              contentStyle={fieldStyles.content}
               mode="outlined"
-              dense
-              placeholder="Enter box number or tracking number"
+              outlineColor={palette.border}
+              label="Box, tracking or phone number *"
+              left={<TextInput.Icon icon="package-variant-closed" color={palette.muted} size={20} />}
               value={number}
               onChangeText={(text) => {
                 setNumber(text);
@@ -227,19 +239,16 @@ export default function ApplyPaymentScreen() {
           <HelperText
             type={isError ? 'error' : 'info'}
             visible={!!result}
-            style={!isError && { color: theme.colors.primary, fontFamily: fontFamilies.medium }}
+            style={!isError && { color: palette.primary, fontFamily: fontFamilies.medium }}
           >
             {result?.message}
           </HelperText>
         </View>
 
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text variant="titleMedium" accessibilityRole="header" style={styles.sectionTitle}>
-              To Pay
-            </Text>
-            <TotalAmount label="Total Payable" amount={total} labelVariant="titleSmall" />
-          </View>
+          <Text variant="titleMedium" accessibilityRole="header" style={{ color: palette.ink }}>
+            To Pay
+          </Text>
           {items.length > 0 && swipeToDelete && (
             <Text variant="bodySmall" style={muted}>
               Swipe left on a row to delete it
@@ -253,9 +262,13 @@ export default function ApplyPaymentScreen() {
           <ToPayList items={items} onRemove={remove} />
         </View>
 
-        <BlockButton onPress={apply} loading={applying} disabled={items.length === 0} style={styles.applyButton}>
-          Apply Payment
-        </BlockButton>
+        {/* What the list costs, and what is left of the selected payments after paying it
+            (negative when the list costs more than the payments cover). */}
+        <Panel style={styles.summary}>
+          <SummaryLine label="Total Payable" amount={total} color={palette.ink} />
+          <View style={[styles.summaryDivider, { backgroundColor: palette.border }]} />
+          <SummaryLine label="Available Amount" amount={totalSelected - total} color={palette.error} />
+        </Panel>
       </Screen>
 
       <ConfirmDialog
@@ -288,10 +301,26 @@ export default function ApplyPaymentScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  formRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  formRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   input: { flex: 1 },
-  section: { gap: 10 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  sectionTitle: { fontFamily: fontFamilies.semibold },
-  applyButton: { marginTop: 8 },
+  section: { gap: spacing.compactCard, marginTop: 10 },
+  summary: { paddingHorizontal: 16 },
+  summaryLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 12 },
+  summaryDivider: { height: 1 },
+  summaryAmount: { fontVariant: ['tabular-nums'] },
 });
+
+/** "Label ........ ¥1,234" line of the summary card. Screen readers announce changes. */
+function SummaryLine({ label, amount, color }: { label: string; amount: number; color: string }) {
+  const palette = usePalette();
+  return (
+    <View style={styles.summaryLine} accessibilityLiveRegion="polite">
+      <Text variant="bodyLarge" style={{ color: palette.muted }}>
+        {label}
+      </Text>
+      <Text variant="titleMedium" style={[styles.summaryAmount, { color }]}>
+        {formatMoney(amount)}
+      </Text>
+    </View>
+  );
+}

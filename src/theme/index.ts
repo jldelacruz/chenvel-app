@@ -1,111 +1,205 @@
 import { DarkTheme as NavDarkTheme, DefaultTheme as NavLightTheme } from 'expo-router';
-import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
+import { MD3DarkTheme, MD3LightTheme, useTheme, type MD3Theme } from 'react-native-paper';
 
-// Inter, loaded in src/app/_layout.tsx. Each weight is its own font family, so the
-// family carries the weight and fontWeight stays 'normal' (avoids faux-bold on web).
+// Plus Jakarta Sans, loaded in src/app/_layout.tsx. Each weight is its own font family, so styles
+// pick the family and leave fontWeight alone (custom families + fontWeight render differently on
+// Android, iOS and web).
 export const fontFamilies = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
 } as const;
 
-const familyFor = (weight: string | undefined) =>
-  weight === '700' || weight === 'bold'
-    ? fontFamilies.bold
-    : weight === '600'
-      ? fontFamilies.semibold
-      : weight === '500'
-        ? fontFamilies.medium
-        : fontFamilies.regular;
-
-const fonts = Object.fromEntries(
-  Object.entries(MD3LightTheme.fonts).map(([variant, font]) => {
-    // Big headings are bold, titles semibold, everything else keeps its MD3 weight.
-    const weight = /^(display|headline)/.test(variant)
-      ? '700'
-      : /^title/.test(variant)
-        ? '600'
-        : (font as { fontWeight?: string }).fontWeight;
-    return [variant, { ...font, fontFamily: familyFor(weight), fontWeight: 'normal' }];
-  }),
-) as MD3Theme['fonts'];
-
-const ROUNDNESS = 12; // Inputs get 12px corners; buttons and menu items become pills.
-
-export const paperLightTheme: MD3Theme = {
-  ...MD3LightTheme,
-  roundness: ROUNDNESS,
-  fonts,
-  colors: {
-    ...MD3LightTheme.colors,
-    primary: '#2F6FED',
-    onPrimary: '#FFFFFF',
-    primaryContainer: '#E8F0FE',
-    onPrimaryContainer: '#1E4FB8',
-    secondary: '#5B6B82',
-    onSecondary: '#FFFFFF',
-    secondaryContainer: '#E8F0FE', // Active sidebar item.
-    onSecondaryContainer: '#2F6FED',
-    background: '#F3F7FC',
-    onBackground: '#1B2536',
-    surface: '#FFFFFF',
-    onSurface: '#1B2536',
-    surfaceVariant: '#F1F4F9',
-    onSurfaceVariant: '#6B7A90',
-    outline: '#DCE3EC',
-    outlineVariant: '#EBEFF5',
-    error: '#D93B3B',
-    elevation: {
-      level0: 'transparent',
-      level1: '#FFFFFF',
-      level2: '#F8FAFD',
-      level3: '#F3F6FB',
-      level4: '#F1F4F9',
-      level5: '#EEF2F8',
-    },
-  },
+/** The app's colours. Screens read these (via usePalette) instead of hardcoding any colour. */
+export type Palette = {
+  primary: string;
+  primaryLight: string;
+  primaryDark: string;
+  /** Icon tiles, selected rows, info badges. */
+  tint: string;
+  background: string;
+  surface: string;
+  ink: string;
+  muted: string;
+  placeholder: string;
+  border: string;
+  error: string;
+  success: string;
+  successBg: string;
+  warning: string;
+  warningBg: string;
+  /** Ripple / press highlight on cards. */
+  ripple: string;
 };
 
-export const paperDarkTheme: MD3Theme = {
-  ...MD3DarkTheme,
-  roundness: ROUNDNESS,
-  fonts,
-  colors: {
-    ...MD3DarkTheme.colors,
-    primary: '#5C8EF2',
-    onPrimary: '#FFFFFF',
-    primaryContainer: '#1D355F',
-    onPrimaryContainer: '#CFE0FF',
-    secondary: '#94A3B8',
-    onSecondary: '#0E1420',
-    secondaryContainer: '#1D355F',
-    onSecondaryContainer: '#A9C6FF',
-    background: '#0E1420',
-    onBackground: '#E7ECF4',
-    surface: '#161E2C',
-    onSurface: '#E7ECF4',
-    surfaceVariant: '#1C2636',
-    onSurfaceVariant: '#94A3B8',
-    outline: '#2C3748',
-    outlineVariant: '#222C3B',
-    error: '#F07070',
-    elevation: {
-      level0: 'transparent',
-      level1: '#161E2C',
-      level2: '#1A2332',
-      level3: '#1C2636',
-      level4: '#1E2839',
-      level5: '#212C3E',
-    },
-  },
+export const lightPalette: Palette = {
+  primary: '#1A56DB',
+  primaryLight: '#3B82F6',
+  primaryDark: '#143FA6',
+  tint: '#EAF1FF',
+  background: '#F7F9FC',
+  surface: '#FFFFFF',
+  ink: '#0F172A',
+  muted: '#64748B',
+  placeholder: '#94A3B8',
+  border: '#E2E8F0',
+  error: '#DC2626',
+  success: '#15803D',
+  successBg: '#DCFCE7',
+  warning: '#B45309',
+  warningBg: '#FEF3C7',
+  ripple: 'rgba(26, 86, 219, 0.12)',
 };
 
-// Soft, slightly blue-tinted shadow used by cards and primary buttons.
+// Not part of the reference design (it is light only): the same calm blue look for the app's
+// Dark mode setting.
+export const darkPalette: Palette = {
+  primary: '#3B82F6',
+  primaryLight: '#60A5FA',
+  primaryDark: '#1A56DB',
+  tint: '#16233D',
+  background: '#0B1220',
+  surface: '#111A2B',
+  ink: '#E2E8F0',
+  muted: '#94A3B8',
+  placeholder: '#64748B',
+  border: '#1F2A3D',
+  error: '#F87171',
+  success: '#4ADE80',
+  successBg: '#0F2A1A',
+  warning: '#FBBF24',
+  warningBg: '#2A1F0A',
+  ripple: 'rgba(59, 130, 246, 0.18)',
+};
+
+/** The palette for the current light / dark mode. */
+export function usePalette(): Palette {
+  return useTheme().dark ? darkPalette : lightPalette;
+}
+
+/** Corner radii. */
+export const radii = {
+  badge: 8,
+  tile: 11, // Icon tile in a compact card.
+  sm: 14, // Inputs, compact cards, small square buttons.
+  md: 16, // Main button, large icon tile.
+  lg: 20, // Large menu cards.
+  xl: 24, // Dialogs, login logo tile.
+} as const;
+
+/** Box-shadow values, used sparingly: separation normally comes from a 1px border. */
 export const shadows = {
-  card: '0px 4px 16px rgba(30, 64, 120, 0.06)',
-  button: '0px 6px 14px rgba(47, 111, 237, 0.28)',
+  card: '0px 8px 20px rgba(15, 23, 42, 0.06)',
+  dropdown: '0px 8px 20px rgba(15, 23, 42, 0.08)',
+  button: '0px 10px 24px rgba(26, 86, 219, 0.28)',
 };
+
+/** Logo colours (gradient from light to main blue), the same in light and dark mode. */
+export const brandColors = { from: lightPalette.primaryLight, to: lightPalette.primary, on: '#FFFFFF' } as const;
+
+/** Spacing between things. */
+export const spacing = {
+  screen: 24, // Side padding of every screen.
+  field: 14, // Between form fields.
+  compactCard: 8,
+  largeCard: 16,
+  afterSubtitle: 24,
+} as const;
+
+/** Widest the content of a form-style screen gets (tables get more room). */
+export const CONTENT_MAX_WIDTH = 480;
+
+// Type scale. Paper variants are mapped onto the design's sizes:
+//   headlineMedium: screen title       bodyLarge: subtitle / input text
+//   titleLarge: large card title       titleSmall: compact card title
+//   bodySmall: secondary card line     labelSmall: status badge
+type Font = MD3Theme['fonts']['bodyLarge'];
+const font = (fontFamily: string, fontSize: number, lineHeight: number, letterSpacing = 0): Font => ({
+  fontFamily,
+  fontSize,
+  lineHeight,
+  letterSpacing,
+  fontWeight: 'normal',
+});
+
+const fonts: MD3Theme['fonts'] = {
+  ...MD3LightTheme.fonts,
+  default: { fontFamily: fontFamilies.regular, fontWeight: 'normal', letterSpacing: 0 },
+  displayLarge: font(fontFamilies.bold, 48, 56, -0.5),
+  displayMedium: font(fontFamilies.bold, 40, 48, -0.5),
+  displaySmall: font(fontFamilies.bold, 36, 44, -0.5),
+  headlineLarge: font(fontFamilies.bold, 32, 40, -0.5),
+  headlineMedium: font(fontFamilies.bold, 28, 36, -0.5),
+  headlineSmall: font(fontFamilies.bold, 22, 30, -0.3),
+  titleLarge: font(fontFamilies.semibold, 18, 26),
+  titleMedium: font(fontFamilies.semibold, 16, 24),
+  titleSmall: font(fontFamilies.semibold, 14, 20),
+  bodyLarge: font(fontFamilies.regular, 15, 22),
+  bodyMedium: font(fontFamilies.regular, 14, 20),
+  bodySmall: font(fontFamilies.regular, 13, 18),
+  labelLarge: font(fontFamilies.semibold, 14, 20),
+  labelMedium: font(fontFamilies.medium, 13, 18),
+  labelSmall: font(fontFamilies.semibold, 12, 16),
+};
+
+const ROUNDNESS = 14; // Inputs get 14px corners.
+
+/**
+ * Paper theme from a palette. Every colour Paper uses is set, because its defaults are purple-tinted
+ * and would show in dialogs, menus and the date / time pickers.
+ */
+function paperTheme(base: MD3Theme, p: Palette): MD3Theme {
+  return {
+    ...base,
+    roundness: ROUNDNESS,
+    fonts,
+    colors: {
+      ...base.colors,
+      primary: p.primary,
+      onPrimary: '#FFFFFF',
+      primaryContainer: p.tint,
+      onPrimaryContainer: base.dark ? p.primaryLight : p.primaryDark,
+      secondary: p.muted,
+      onSecondary: '#FFFFFF',
+      secondaryContainer: p.tint,
+      onSecondaryContainer: p.primary,
+      tertiary: p.primaryLight,
+      onTertiary: '#FFFFFF',
+      tertiaryContainer: p.tint,
+      onTertiaryContainer: p.primary,
+      background: p.background,
+      onBackground: p.ink,
+      surface: p.surface,
+      onSurface: p.ink,
+      surfaceVariant: p.background,
+      onSurfaceVariant: p.muted,
+      surfaceDisabled: base.dark ? 'rgba(226, 232, 240, 0.12)' : 'rgba(15, 23, 42, 0.08)',
+      onSurfaceDisabled: base.dark ? 'rgba(226, 232, 240, 0.38)' : 'rgba(15, 23, 42, 0.38)',
+      outline: p.border,
+      outlineVariant: p.border,
+      inverseSurface: p.ink,
+      inverseOnSurface: p.surface,
+      inversePrimary: p.primaryLight,
+      error: p.error,
+      onError: '#FFFFFF',
+      errorContainer: base.dark ? '#3A1414' : '#FEE2E2',
+      onErrorContainer: base.dark ? '#FECACA' : '#991B1B',
+      backdrop: 'rgba(15, 23, 42, 0.4)',
+      elevation: {
+        level0: 'transparent',
+        level1: p.surface,
+        level2: p.surface,
+        level3: p.surface,
+        level4: p.surface,
+        level5: p.surface,
+      },
+    },
+  };
+}
+
+export const paperLightTheme = paperTheme(MD3LightTheme, lightPalette);
+export const paperDarkTheme = paperTheme(MD3DarkTheme, darkPalette);
 
 // Keep navigation chrome (screen background, borders, fonts) in sync with the Paper theme.
 function toNavTheme<T extends typeof NavLightTheme>(nav: T, paper: MD3Theme): T {
@@ -117,7 +211,7 @@ function toNavTheme<T extends typeof NavLightTheme>(nav: T, paper: MD3Theme): T 
       background: paper.colors.background,
       card: paper.colors.surface,
       text: paper.colors.onSurface,
-      border: paper.colors.outlineVariant,
+      border: paper.colors.outline,
       notification: paper.colors.error,
     },
     fonts: {

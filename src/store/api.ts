@@ -8,6 +8,7 @@ import {
 
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/config';
 import type { PackageFilter, PackageListFilter, PackageListItem, PackagesResponse } from '@/api/packages';
+import { logsFromResponse, type PaymentLog, type PaymentLogKind } from '@/api/paymentLogs';
 import type { Payment, PaymentApplication, PaymentFilter } from '@/api/payments';
 import type { EmptyBoxesResponse, EmptyBoxFilter, EmptyBoxOrder } from '@/api/emptyBoxes';
 import type { CreditLimit, NamedItem, Town } from '@/api/lookups';
@@ -59,6 +60,14 @@ export type PaymentsArgs = { filter: PaymentFilter; start: number; length: numbe
 /** One page of payments. The API sends no total count, so `hasMore` says whether a next page exists. */
 export type PaymentsPage = { rows: Payment[]; hasMore: boolean };
 
+/** GET /payment/{id}: a Payment, but with the available amount named `availableAmount`. */
+type PaymentDetails = Payment & { availableAmount?: number };
+type PaymentDetailsResponse = PaymentDetails | { data: PaymentDetails };
+
+export type PaymentLogsArgs = { kind: PaymentLogKind; paymentId: number; length: number };
+/** The first `length` history entries of a payment, and whether there are more. */
+export type PaymentLogsPage = { rows: PaymentLog[]; hasMore: boolean };
+
 export type PickupsArgs = { filter: PickupFilter; start: number; length: number };
 export type PackagesArgs = { filter: PackageListFilter; start: number; length: number };
 export type EmptyBoxesArgs = { filter: EmptyBoxFilter; start: number; length: number };
@@ -86,6 +95,36 @@ export const api = createApi({
         rows: byIdDesc(rows.slice(0, length)),
         hasMore: rows.length > length,
       }),
+      providesTags: ['Payments'],
+    }),
+    // GET /payment/{id}: one payment, for the details screen. Reloads when payments change.
+    getPayment: build.query<Payment, number>({
+      query: (id) => `/payment/${id}`,
+      transformResponse: (response: PaymentDetailsResponse) => {
+        // Not seen yet whether the payment comes bare or wrapped in { data }; accept both.
+        const payment = response && 'data' in response && response.data ? response.data : (response as PaymentDetails);
+        // This endpoint returns PaymentFormModel, which calls the available amount
+        // `availableAmount`; the list (and the rest of the app) calls it `excess`.
+        return { ...payment, excess: Number(payment.availableAmount ?? payment.excess) || 0 };
+      },
+      providesTags: ['Payments'],
+    }),
+    // GET /payment/package/logs or /payment/emptybox/logs?PaymentId=&Start=0&Length=: what the
+    // payment was applied to. Applying a payment reloads it.
+    getPaymentLogs: build.query<PaymentLogsPage, PaymentLogsArgs>({
+      // Ask for one extra entry: if it comes back, there are more.
+      query: ({ kind, paymentId, length }) => ({
+        url: `/payment/${kind}/logs`,
+        params: { PaymentId: paymentId, Start: 0, Length: length + 1 },
+      }),
+      transformResponse: (response: unknown, _meta, { length }) => {
+        const rows = logsFromResponse(response);
+        return {
+          // Newest first, when the entries have ids.
+          rows: [...rows.slice(0, length)].sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0)),
+          hasMore: rows.length > length,
+        };
+      },
       providesTags: ['Payments'],
     }),
     // POST /payment/apply with one entry per package. Success reloads the payments table, since
@@ -180,6 +219,8 @@ export const api = createApi({
 
 export const {
   useGetPaymentsQuery,
+  useGetPaymentQuery,
+  useGetPaymentLogsQuery,
   useApplyPaymentMutation,
   useGetPickupsQuery,
   useAddPickupMutation,
@@ -209,3 +250,23 @@ export function errorMessage(error: unknown): string {
   }
   return `Something went wrong${e && typeof e.status === 'number' ? ` (${e.status})` : ''}. Please try again.`;
 }
+
+/**
+ * The payment as shown in the Payments table, if a loaded table page has it (newest page wins).
+ * Payment Details uses its available amount so both screens always show the same figure (the one
+ * Apply Payment uses), and shows it straight away while the details load.
+ */
+export const selectListedPayment = (state: RootState, id: number): Payment | undefined => {
+  let found: Payment | undefined;
+  let newest = -1;
+  for (const query of Object.values(state.api.queries)) {
+    if (query?.endpointName !== 'getPayments' || query.status !== 'fulfilled') continue;
+    const row = (query.data as PaymentsPage | undefined)?.rows.find((p) => p.id === id);
+    const time = query.fulfilledTimeStamp ?? 0;
+    if (row && time > newest) {
+      found = row;
+      newest = time;
+    }
+  }
+  return found;
+};

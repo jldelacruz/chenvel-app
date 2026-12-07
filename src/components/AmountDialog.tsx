@@ -72,8 +72,10 @@ function AmountForm({ min, max, confirmLabel = 'Apply', onConfirm, onCancel }: O
         </HelperText>
       </Dialog.Content>
       <Dialog.Actions>
-        <Button onPress={onCancel}>Cancel</Button>
-        <Button mode="contained" onPress={confirm} style={styles.button}>
+        <Button icon="close" onPress={onCancel}>
+          Cancel
+        </Button>
+        <Button mode="contained" icon="check" onPress={confirm} style={styles.button}>
           {confirmLabel}
         </Button>
       </Dialog.Actions>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { AppDataTable } from '@/components/AppDataTable';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { Screen } from '@/components/Screen';
 import { packageColumns } from '@/features/packages/packageColumns';
 import { errorMessage, useGetAllPackagesQuery } from '@/store/api';
@@ -18,11 +19,12 @@ export default function PackagesScreen() {
     start: page * rowsPerPage,
     length: rowsPerPage,
   });
+  const pull = usePullToRefresh(refetch); // Pull down to reload.
   // While a new page loads, keep showing the previous one (dimmed) instead of an empty table.
   const shown = currentData ?? (isFetching ? data : undefined);
 
   return (
-    <Screen title="Packages" subtitle="All packages." fullWidth>
+    <Screen title="Packages" subtitle="All packages." fullWidth {...pull}>
       <AppDataTable
         style={styles.table}
         columns={packageColumns}

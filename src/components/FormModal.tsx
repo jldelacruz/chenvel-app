@@ -3,6 +3,8 @@ import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Button, Divider, IconButton, Modal, Portal, Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { radii } from '@/theme';
+
 type Props = {
   visible: boolean;
   title: string;
@@ -55,7 +57,7 @@ export function FormModal({
           styles.sheet,
           { backgroundColor: theme.colors.surface },
           dialog
-            ? { width: '92%', maxWidth, maxHeight: height * 0.9, borderRadius: 16 }
+            ? { width: '92%', maxWidth, maxHeight: height * 0.9, borderRadius: radii.lg }
             : { flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom },
         ]}
       >

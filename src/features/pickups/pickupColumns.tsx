@@ -2,6 +2,7 @@ import { Text } from 'react-native-paper';
 
 import type { Pickup } from '@/api/pickups';
 import type { DataTableColumn } from '@/components/AppDataTable';
+import { StatusBadge } from '@/components/StatusBadge';
 import { join } from '@/utils/format';
 
 /** Same columns and widths as the web app's pickups table (tableConfig.pickups). */
@@ -31,6 +32,6 @@ export const pickupColumns: DataTableColumn<Pickup>[] = [
   { key: 'schedule', title: 'Schedule', width: 170, value: (r) => join(' - ', r.timeFrom, r.timeTo) },
   { key: 'company', title: 'Company', width: 180, value: (r) => r.company },
   { key: 'agent', title: 'Agent', width: 180, value: (r) => r.agent },
-  { key: 'status', title: 'Status', width: 130, value: (r) => r.status },
+  { key: 'status', title: 'Status', width: 130, render: (r) => <StatusBadge status={r.status ?? ''} /> },
   { key: 'createdBy', title: 'Created By', width: 130, value: (r) => r.createdBy },
 ];

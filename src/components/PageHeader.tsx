@@ -1,16 +1,18 @@
 import { StyleSheet, View } from 'react-native';
-import { Text, useTheme } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 
-/** Big bold page title with a muted subtitle, e.g. "Payments / Search and review…". */
+import { usePalette } from '@/theme';
+
+/** Bold page title (28) with a grey subtitle (15) underneath. */
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
-  const theme = useTheme();
+  const palette = usePalette();
   return (
     <View style={styles.container}>
-      <Text variant="headlineMedium" accessibilityRole="header">
+      <Text variant="headlineMedium" accessibilityRole="header" style={{ color: palette.ink }}>
         {title}
       </Text>
       {subtitle ? (
-        <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+        <Text variant="bodyLarge" style={{ color: palette.muted }}>
           {subtitle}
         </Text>
       ) : null}
@@ -19,5 +21,5 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 4, marginBottom: 8 },
+  container: { gap: 6 },
 });

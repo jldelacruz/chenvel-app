@@ -1,9 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { ActivityIndicator, Button, DataTable, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Button, DataTable, Text } from 'react-native-paper';
 
+import { EmptyState } from '@/components/EmptyState';
 import { Panel } from '@/components/Panel';
 import { RowsPerPagePicker } from '@/components/RowsPerPagePicker';
+import { usePalette } from '@/theme';
 
 export type DataTableColumn<T> = {
   /** Unique id of the column (also used as React key). */
@@ -87,7 +89,7 @@ export function AppDataTable<T>({
   pagination,
   style,
 }: Props<T>) {
-  const theme = useTheme();
+  const palette = usePalette();
   const visible = columns.filter((c) => !c.hidden);
   const fixedWidth = visible.some((c) => c.width != null);
   const minWidth = fixedWidth ? visible.reduce((sum, c) => sum + (c.width ?? 100), 0) : undefined;
@@ -109,7 +111,7 @@ export function AppDataTable<T>({
   } else if (error) {
     message = (
       <View style={styles.message} accessibilityRole="alert">
-        <Text variant="bodyMedium" style={[styles.center, { color: theme.colors.error }]}>
+        <Text variant="bodyMedium" style={[styles.center, { color: palette.error }]}>
           {error}
         </Text>
         {onRetry && (
@@ -120,13 +122,7 @@ export function AppDataTable<T>({
       </View>
     );
   } else if (rows.length === 0) {
-    message = (
-      <View style={styles.message}>
-        <Text variant="bodyMedium" style={[styles.center, { color: theme.colors.onSurfaceVariant }]}>
-          {emptyText}
-        </Text>
-      </View>
-    );
+    message = <EmptyState message={emptyText} />;
   } else {
     body = (
       <View style={stale && styles.stale}>
@@ -135,7 +131,7 @@ export function AppDataTable<T>({
             key={keyExtractor(row)}
             onPress={onRowPress ? () => onRowPress(row) : undefined}
             accessibilityLabel={rowAccessibilityLabel?.(row)}
-            style={rowStyle?.(row)}
+            style={[{ borderBottomColor: palette.border }, rowStyle?.(row)]}
           >
             {visible.map((c) =>
               c.render ? (
@@ -162,7 +158,7 @@ export function AppDataTable<T>({
 
   const table = (
     <View style={fixedWidth && [styles.fill, { minWidth }]}>
-      <DataTable.Header style={{ backgroundColor: theme.colors.elevation.level2 }}>
+      <DataTable.Header style={{ backgroundColor: palette.background, borderBottomColor: palette.border }}>
         {visible.map((c) => (
           <DataTable.Title key={c.key} numeric={c.numeric} numberOfLines={c.titleLines} style={colStyle(c)}>
             {c.title}

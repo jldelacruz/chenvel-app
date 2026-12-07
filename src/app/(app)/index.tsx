@@ -1,9 +1,19 @@
 import { MenuGrid } from '@/components/MenuGrid';
 import { Screen } from '@/components/Screen';
+import { UserMenu } from '@/components/UserMenu';
+import { useDisplayName } from '@/hooks/useDisplayName';
+
+const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
 
 export default function HomeScreen() {
+  const name = useDisplayName();
   return (
-    <Screen title="Home" subtitle="What would you like to do?">
+    <Screen
+      back={false}
+      headerRight={<UserMenu />} // Settings and Log out.
+      title={greeting(new Date().getHours())}
+      subtitle={name ? `${name}, what would you like to do today?` : 'What would you like to do today?'}
+    >
       <MenuGrid />
     </Screen>
   );

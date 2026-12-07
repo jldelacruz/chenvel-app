@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { AppDataTable } from '@/components/AppDataTable';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { Screen } from '@/components/Screen';
 import { orderColumns } from '@/features/orders/orderColumns';
 import { errorMessage, useGetEmptyBoxesQuery } from '@/store/api';
@@ -18,11 +19,12 @@ export default function OrdersScreen() {
     start: page * rowsPerPage,
     length: rowsPerPage,
   });
+  const pull = usePullToRefresh(refetch); // Pull down to reload.
   // While a new page loads, keep showing the previous one (dimmed) instead of an empty table.
   const shown = currentData ?? (isFetching ? data : undefined);
 
   return (
-    <Screen title="Orders" subtitle="Empty box orders." fullWidth>
+    <Screen title="Orders" subtitle="Empty box orders." fullWidth {...pull}>
       <AppDataTable
         style={styles.table}
         columns={orderColumns}

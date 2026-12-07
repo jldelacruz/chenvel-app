@@ -1,34 +1,25 @@
 import { StyleSheet } from 'react-native';
-import { List, Switch, Text, useTheme } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 
-import { Panel } from '@/components/Panel';
 import { Screen } from '@/components/Screen';
+import { SwitchField } from '@/components/SwitchField';
+import { usePalette } from '@/theme';
 import { useThemeMode } from '@/theme/ThemeModeProvider';
 
 export default function SettingsScreen() {
-  const theme = useTheme();
+  const palette = usePalette();
   const { isDark, setDark } = useThemeMode();
 
   return (
     <Screen title="Settings" subtitle="Manage your preferences.">
-      <Text variant="labelLarge" style={[styles.section, { color: theme.colors.onSurfaceVariant }]}>
+      <Text variant="labelLarge" style={[styles.section, { color: palette.muted }]}>
         Appearance
       </Text>
-      <Panel>
-        <List.Item
-          title="Dark mode"
-          description={isDark ? 'On' : 'Off'}
-          left={(props) => <List.Icon {...props} icon="theme-light-dark" />}
-          right={() => <Switch value={isDark} onValueChange={setDark} />}
-          onPress={() => setDark(!isDark)}
-          style={styles.item}
-        />
-      </Panel>
+      <SwitchField label="Dark mode" icon="theme-light-dark" value={isDark} onChange={setDark} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: -8 },
-  item: { paddingHorizontal: 8 },
+  section: { marginBottom: -6 },
 });

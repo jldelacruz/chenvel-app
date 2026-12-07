@@ -4,18 +4,18 @@ import { Button } from 'react-native-paper';
 
 import { defaultPickupFilter } from '@/api/pickups';
 import { AppDataTable } from '@/components/AppDataTable';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { Screen, useScreenPadding } from '@/components/Screen';
 import { PickupForm } from '@/features/pickups/PickupForm';
 import { pickupColumns } from '@/features/pickups/pickupColumns';
 import { errorMessage, useGetPickupsQuery } from '@/store/api';
+import { usePalette } from '@/theme';
 import { join } from '@/utils/format';
 
 const ROWS_PER_PAGE_OPTIONS = [10, 25, 50]; // The first option is the default.
 
-/** Light blue background for rows that were already reminded (same as the web app). */
-const REMINDED_BG = 'rgba(137, 207, 240, 0.35)';
-
 export default function PickupsScreen() {
+  const palette = usePalette();
   const padding = useScreenPadding();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(ROWS_PER_PAGE_OPTIONS[0]);
@@ -28,11 +28,12 @@ export default function PickupsScreen() {
     start: page * rowsPerPage,
     length: rowsPerPage,
   });
+  const pull = usePullToRefresh(refetch); // Pull down to reload.
   // While a new page loads, keep showing the previous one (dimmed) instead of an empty table.
   const shown = currentData ?? (isFetching ? data : undefined);
 
   return (
-    <Screen title="Pickups" subtitle="Packages scheduled for pickup." fullWidth>
+    <Screen title="Pickups" subtitle="Packages scheduled for pickup." fullWidth {...pull}>
       <View style={[styles.actions, { paddingHorizontal: padding }]}>
         <Button mode="contained" icon="plus" onPress={() => setFormRecordId(0)}>
           Add
@@ -49,7 +50,8 @@ export default function PickupsScreen() {
         keyExtractor={(r) => r.id}
         onRowPress={(r) => setFormRecordId(r.id)}
         rowAccessibilityLabel={(r) => `${join(', ', r.pickUpFullName, r.trackingNo, r.status)}. Edit pickup`}
-        rowStyle={(r) => (r.reminded ? { backgroundColor: REMINDED_BG } : undefined)}
+        // Rows that were already reminded get the light blue tint (the web app also marks them blue).
+        rowStyle={(r) => (r.reminded ? { backgroundColor: palette.tint } : undefined)}
         loading={isFetching && !shown}
         stale={!currentData && isFetching && !!data}
         error={error && !isFetching ? errorMessage(error) : null}

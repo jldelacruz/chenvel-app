@@ -2,17 +2,20 @@ import { skipToken } from '@reduxjs/toolkit/query';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, DataTable, Text, TextInput, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Button, DataTable, Text, TextInput } from 'react-native-paper';
 
 import { defaultPaymentFilter, type Payment } from '@/api/payments';
 import { BlockButton } from '@/components/BlockButton';
+import { EmptyState } from '@/components/EmptyState';
 import { Panel } from '@/components/Panel';
 import { PrimaryIconButton } from '@/components/PrimaryIconButton';
 import { RowsPerPagePicker } from '@/components/RowsPerPagePicker';
 import { Screen } from '@/components/Screen';
+import { fieldStyles } from '@/components/TextField';
 import { TotalAmount } from '@/components/TotalAmount';
 import { PaymentRow, PaymentsHeader } from '@/features/payments/PaymentRow';
 import { useCompactLayout } from '@/hooks/useCompactLayout';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { errorMessage, useGetPaymentsQuery } from '@/store/api';
 import {
@@ -21,11 +24,12 @@ import {
   selectSelectedPaymentIds,
   togglePayment,
 } from '@/store/paymentsSlice';
+import { usePalette } from '@/theme';
 
 const ROWS_PER_PAGE_OPTIONS = [6, 10, 25, 50]; // The first option is the default.
 
 export default function PaymentsScreen() {
-  const theme = useTheme();
+  const palette = usePalette();
   const dispatch = useAppDispatch();
   // Phones and portrait windows: the date sits above the payor name, and the two amounts share a column.
   const compact = useCompactLayout();
@@ -44,6 +48,7 @@ export default function PaymentsScreen() {
   const { currentData, data, error, isFetching, refetch } = useGetPaymentsQuery(
     filter ? { filter, start: from, length: rowsPerPage } : skipToken,
   );
+  const pull = usePullToRefresh(refetch); // Pull down to reload.
   // While a new page loads, keep showing the previous one (dimmed) instead of an empty table.
   const shown = currentData ?? (isFetching ? data : undefined);
   const rows = shown?.rows ?? [];
@@ -70,7 +75,7 @@ export default function PaymentsScreen() {
     setPage(0); // Go back to the first page when the page size changes.
   };
 
-  // Rows (and their checkboxes) select / unselect payments; any number, across pages and searches.
+  // Pressing a row selects / unselects the payment; any number, across pages and searches.
   // Stable, so rows that didn't change don't re-render.
   const toggleSelected = useCallback(
     (payment: Payment) => dispatch(togglePayment({ id: payment.id, available: payment.excess })),
@@ -78,21 +83,33 @@ export default function PaymentsScreen() {
   );
 
   return (
-    <Screen title="Payments" subtitle="Search and review payor balances.">
+    <Screen
+      title="Payments"
+      subtitle="Search and review payor balances."
+      wide
+      {...pull}
+      footer={
+        // Opens Apply Payment for the selected payments (their ids are in the store).
+        <BlockButton onPress={() => router.push('/payments/apply')} disabled={!hasSelection} icon="arrow-right">
+          Use Payment{selectedIds.length > 1 ? 's' : ''}
+        </BlockButton>
+      }
+    >
       <View style={styles.searchRow}>
         <TextInput
-          style={[styles.searchInput, { backgroundColor: theme.colors.surface }]}
+          style={[styles.searchInput, { backgroundColor: palette.surface }]}
+          contentStyle={fieldStyles.content}
           mode="outlined"
-          dense
-          placeholder="Search payor"
+          outlineColor={palette.border}
+          label="Search payor"
           value={searchText}
           onChangeText={setSearchText}
           onSubmitEditing={() => search()}
           returnKeyType="search"
-          left={<TextInput.Icon icon="magnify" />}
+          left={<TextInput.Icon icon="magnify" color={palette.muted} size={20} />}
           right={
             searchText ? (
-              <TextInput.Icon icon="close" accessibilityLabel="Clear search" onPress={clearSearch} />
+              <TextInput.Icon icon="close" color={palette.muted} accessibilityLabel="Clear search" onPress={clearSearch} />
             ) : undefined
           }
         />
@@ -111,7 +128,7 @@ export default function PaymentsScreen() {
             </View>
           ) : failed ? (
             <View style={styles.message} accessibilityRole="alert">
-              <Text variant="bodyMedium" style={[styles.center, { color: theme.colors.error }]}>
+              <Text variant="bodyMedium" style={[styles.center, { color: palette.error }]}>
                 {errorMessage(error)}
               </Text>
               <Button mode="outlined" icon="refresh" onPress={refetch}>
@@ -119,11 +136,10 @@ export default function PaymentsScreen() {
               </Button>
             </View>
           ) : rows.length === 0 ? (
-            <View style={styles.message}>
-              <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                {query.trim() ? `No payors match “${query.trim()}”.` : 'No payments yet.'}
-              </Text>
-            </View>
+            <EmptyState
+              icon={query.trim() ? 'account-search-outline' : 'credit-card-outline'}
+              message={query.trim() ? `No payors match “${query.trim()}”.` : 'No payments yet.'}
+            />
           ) : (
             <View style={stale && styles.stale}>
               {rows.map((payment) => (
@@ -141,7 +157,7 @@ export default function PaymentsScreen() {
           <View style={styles.footer}>
             {hasSelection && (
               <View style={styles.selection}>
-                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                <Text variant="bodyMedium" style={{ color: palette.muted }}>
                   {selectedIds.length} selected
                 </Text>
                 <Button compact onPress={() => dispatch(clearSelectedPayments())}>
@@ -154,17 +170,12 @@ export default function PaymentsScreen() {
           </View>
         </DataTable>
       </Panel>
-
-      {/* Opens Apply Payment for the selected payments (their ids are in the store). */}
-      <BlockButton onPress={() => router.push('/payments/apply')} disabled={!hasSelection}>
-        Use Payment{selectedIds.length > 1 ? 's' : ''}
-      </BlockButton>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  searchRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   searchInput: { flex: 1 },
   totalRow: { gap: 8 },
   message: { padding: 24, alignItems: 'center', gap: 12 },

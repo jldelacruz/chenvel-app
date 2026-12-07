@@ -4,7 +4,7 @@ import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeabl
 import { Icon, Text, useTheme } from 'react-native-paper';
 import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
-import { fontFamilies } from '@/theme';
+import { fontFamilies, radii } from '@/theme';
 
 const ACTION_WIDTH = 96;
 
@@ -13,13 +13,15 @@ type Props = {
   onDelete: () => void;
   /** Spoken by screen readers, e.g. "Delete Maria Santos". */
   deleteLabel: string;
+  /** For rounded cards: clips the row and the Delete button to the card's corners. */
+  rounded?: boolean;
 };
 
 /**
  * List row that reveals a red Delete button when swiped left (drag with the mouse on web).
  * Screen readers get a "Delete" action on the row instead of having to swipe.
  */
-export function SwipeToDeleteRow({ children, onDelete, deleteLabel }: Props) {
+export function SwipeToDeleteRow({ children, onDelete, deleteLabel, rounded = false }: Props) {
   const theme = useTheme();
 
   return (
@@ -28,6 +30,7 @@ export function SwipeToDeleteRow({ children, onDelete, deleteLabel }: Props) {
       rightThreshold={ACTION_WIDTH / 2}
       overshootRight={false}
       childrenContainerStyle={{ backgroundColor: theme.colors.surface }}
+      containerStyle={rounded && styles.rounded}
       renderRightActions={(progress) => (
         <DeleteAction progress={progress} onDelete={onDelete} label={deleteLabel} />
       )}
@@ -66,6 +69,7 @@ function DeleteAction({ progress, onDelete, label }: { progress: SharedValue<num
 }
 
 const styles = StyleSheet.create({
+  rounded: { borderRadius: radii.sm, overflow: 'hidden' },
   action: { flex: 1, width: ACTION_WIDTH, alignItems: 'center', justifyContent: 'center', gap: 4 },
   actionLabel: { fontFamily: fontFamilies.semibold },
 });

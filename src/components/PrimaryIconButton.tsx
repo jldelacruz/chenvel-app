@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { IconButton, useTheme } from 'react-native-paper';
 
-import { shadows } from '@/theme';
+import { radii, usePalette } from '@/theme';
 
 type Props = {
   icon: string;
@@ -12,8 +12,9 @@ type Props = {
   loading?: boolean;
 };
 
-/** 48×48 rounded-square blue button that lines up with a 48px-tall outlined text box. */
+/** 50×50 rounded-square blue button, the height of an outlined text field's box (align them with flex-end: the field has 6px of label room above its box). */
 export function PrimaryIconButton({ icon, accessibilityLabel, onPress, disabled, loading }: Props) {
+  const palette = usePalette();
   const theme = useTheme();
   // Greyed out only when really unavailable; while loading it stays blue with a white spinner.
   const dimmed = disabled && !loading;
@@ -28,13 +29,13 @@ export function PrimaryIconButton({ icon, accessibilityLabel, onPress, disabled,
       loading={loading}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       // Custom colours would hide Paper's disabled look, so only apply them when enabled.
-      containerColor={dimmed ? undefined : theme.colors.primary}
+      containerColor={dimmed ? undefined : palette.primary}
       iconColor={dimmed ? undefined : theme.colors.onPrimary}
-      style={[styles.button, !dimmed && { boxShadow: shadows.button }]}
+      style={styles.button}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  button: { width: 48, height: 48, borderRadius: 12, margin: 0 },
+  button: { width: 50, height: 50, borderRadius: radii.sm, margin: 0 },
 });
