@@ -67,6 +67,24 @@ export type Pickup = {
   reminded?: boolean | null;
 };
 
+/** How many filters are set (search by + search text count as one). */
+export const countPickupFilters = (filter: PickupFilter): number =>
+  (Object.keys(defaultPickupFilter) as (keyof PickupFilter)[]).filter(
+    (key) => key !== 'searchBy' && filter[key] !== defaultPickupFilter[key],
+  ).length;
+
+// TODO: check these two lists against the web app's api/constants/lists (PICKUP_FILTER_CATEGORY,
+// PAID_UNPAID). The values are sent to the server as they are, so they must match.
+/** What the search text is matched against (web: PICKUP_FILTER_CATEGORY). Values assumed. */
+export const PICKUP_SEARCH_BY = ['Tracking Number', 'Full Name', 'Phone Number'];
+/** Empty box payment status (web: PAID_UNPAID). Values assumed. */
+export const PICKUP_PAYMENT_STATUSES = ['PAID', 'UNPAID'];
+/** "Is private?" choices (same as the web app's PICKUP_FILTER): sent as text, not a boolean. */
+export const PICKUP_PRIVATE_OPTIONS = [
+  { value: 'YES', label: 'YES' },
+  { value: 'NO', label: 'NO' },
+];
+
 /** Response of GET /pickup/filter: one page of rows plus the total matching the filter. */
 export type PickupsResponse = { data: Pickup[]; total: number };
 

@@ -7,10 +7,26 @@ import {
 } from '@reduxjs/toolkit/query/react';
 
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/config';
-import type { PackageFilter, PackageListFilter, PackagesResponse } from '@/api/packages';
+import {
+  packageFilterParams,
+  type PackageDetails,
+  type PackageFilter,
+  type PackageListFilter,
+  type PackagesResponse,
+} from '@/api/packages';
 import type { Payment, PaymentFilter } from '@/api/payments';
-import type { EmptyBoxesResponse, EmptyBoxFilter } from '@/api/emptyBoxes';
-import type { CreditLimit, NamedItem, Town } from '@/api/lookups';
+import {
+  emptyBoxFilterParams,
+  type EmptyBoxesResponse,
+  type EmptyBoxFilter,
+  type LastOrder,
+  type NewOrder,
+  type OrderRecord,
+  type OrderRate,
+  type OrderRateArgs,
+  type SaveOrderResponse,
+} from '@/api/emptyBoxes';
+import type { AgentItem, CreditLimit, NamedItem, StateItem, Town } from '@/api/lookups';
 import type {
   LastPickup,
   NewPickup,
@@ -61,7 +77,7 @@ export type EmptyBoxesArgs = { filter: EmptyBoxFilter; start: number; length: nu
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Pickups', 'Pickup'],
+  tagTypes: ['Pickups', 'Pickup', 'Orders', 'Order'],
   keepUnusedDataFor: 300,
   refetchOnMountOrArgChange: 30,
   endpoints: (build) => ({
@@ -107,12 +123,17 @@ export const api = createApi({
       query: () => '/company',
       keepUnusedDataFor: 3600,
     }),
-    getAgents: build.query<NamedItem[], number>({
+    getAgents: build.query<AgentItem[], number>({
       query: (companyId) => `/agents/${companyId}`,
       keepUnusedDataFor: 3600,
     }),
-    getStates: build.query<NamedItem[], number>({
+    getStates: build.query<StateItem[], number>({
       query: (countryId) => `/states/${countryId}`,
+      keepUnusedDataFor: 3600,
+    }),
+    // Provinces of the Philippines (their own table, not /states/{countryId}).
+    getStatesPh: build.query<NamedItem[], void>({
+      query: () => '/statesph',
       keepUnusedDataFor: 3600,
     }),
     getCities: build.query<NamedItem[], number>({
@@ -136,15 +157,53 @@ export const api = createApi({
     getAllPackages: build.query<PackagesResponse, PackagesArgs>({
       query: ({ filter, start, length }) => ({
         url: '/package/getAll',
-        params: { ...filter, start, length },
+        params: { ...packageFilterParams(filter), start, length },
       }),
+    }),
+    // GET /package/getPackageDetailsById?id=123 -> PackageModel
+    getPackageDetails: build.query<PackageDetails, number>({
+      query: (id) => ({ url: '/package/getPackageDetailsById', params: { id } }),
     }),
     // GET /emptybox/getAll?...filter&start=0&length=10 -> { data: EmptyBoxOrder[], total: number }
     getEmptyBoxes: build.query<EmptyBoxesResponse, EmptyBoxesArgs>({
       query: ({ filter, start, length }) => ({
         url: '/emptybox/getAll',
-        params: { ...filter, start, length },
+        params: { ...emptyBoxFilterParams(filter), start, length },
       }),
+      providesTags: ['Orders'],
+    }),
+    // Saving an order reloads the orders table.
+    addOrder: build.mutation<SaveOrderResponse, NewOrder>({
+      query: (order) => ({ url: '/emptybox', method: 'POST', body: order }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Orders']),
+    }),
+    // Cities of a province of the Philippines, for the destinations of a COD order.
+    getCitiesPh: build.query<NamedItem[], number>({
+      query: (stateId) => `/citiesph/${stateId}`,
+      keepUnusedDataFor: 3600,
+    }),
+    // Price of one box to a destination (COD orders).
+    getOrderRate: build.query<OrderRate, OrderRateArgs>({
+      query: ({ prefecture, agent, equivalent, cityId, postalCode }) => ({
+        url: '/emptybox/rate',
+        params: { prefecture, agent, equivalent, cityId, postalCode },
+      }),
+    }),
+    // TODO: check these two URLs against the web app's getOrder / updateOrder (assumed here).
+    getOrder: build.query<OrderRecord, number>({
+      query: (id) => `/emptybox/${id}`,
+      providesTags: (_result, _error, id) => [{ type: 'Order', id }],
+    }),
+    updateOrder: build.mutation<SaveOrderResponse, { id: number; order: NewOrder }>({
+      query: ({ id, order }) => ({ url: `/emptybox/${id}`, method: 'PUT', body: order }),
+      invalidatesTags: (_result, error, { id }) => (error ? [] : ['Orders', { type: 'Order', id }]),
+    }),
+    getLastOrderByPhone: build.query<LastOrder | null, string>({
+      query: (phoneNumber) => ({ url: '/emptybox/lastOrder', params: { companyId: 0, phoneNumber } }),
+    }),
+    // Whether this client gets plain boxes; a 404 means "no".
+    checkPlainBox: build.query<{ message?: string }, { name: string; townId: number; phone: string }>({
+      query: (client) => ({ url: '/dynamic/validation', params: { ...client, module: 'Order', type: 'Plain Box' } }),
     }),
     // Response shape not known yet, so it stays `unknown` until it has been logged and typed.
     // e.g. /package/filter?PaymentStatus=UNPAID&SearchBy=Box%20Number&SearchValue=114EB194&Start=0&Length=10
@@ -167,13 +226,23 @@ export const {
   useGetCompaniesQuery,
   useGetAgentsQuery,
   useGetStatesQuery,
+  useGetStatesPhQuery,
   useGetCitiesQuery,
   useGetTownsQuery,
   useLazyGetTownByIdQuery,
   useLazyGetTownByPostalQuery,
   useGetCreditLimitQuery,
   useGetAllPackagesQuery,
+  useGetPackageDetailsQuery,
   useGetEmptyBoxesQuery,
+  useAddOrderMutation,
+  useGetOrderQuery,
+  useUpdateOrderMutation,
+  useLazyGetLastOrderByPhoneQuery,
+  useLazyCheckPlainBoxQuery,
+  useGetCitiesPhQuery,
+  useGetOrderRateQuery,
+  useLazyGetOrderRateQuery,
   useLazySearchPackagesQuery,
 } = api;
 

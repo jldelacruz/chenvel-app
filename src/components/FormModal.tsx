@@ -9,6 +9,8 @@ type Props = {
   onDismiss: () => void;
   onSubmit: () => void;
   submitLabel?: string;
+  /** Icon of the submit button. Default: a save icon. */
+  submitIcon?: string;
   /** Saving: the Save button shows a spinner and nothing can be pressed. */
   loading?: boolean;
   submitDisabled?: boolean;
@@ -32,6 +34,7 @@ export function FormModal({
   onDismiss,
   onSubmit,
   submitLabel = 'Save',
+  submitIcon = 'content-save',
   loading = false,
   submitDisabled = false,
   maxWidth = 1100,
@@ -83,7 +86,7 @@ export function FormModal({
           </Button>
           <Button
             mode="contained"
-            icon="content-save"
+            icon={submitIcon}
             onPress={onSubmit}
             loading={loading}
             disabled={loading || submitDisabled}
