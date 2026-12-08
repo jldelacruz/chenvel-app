@@ -7,7 +7,6 @@ import { BlockButton } from '@/components/BlockButton';
 import { Screen } from '@/components/Screen';
 import { useCompactLayout } from '@/hooks/useCompactLayout';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
-import { PickupForm } from '@/features/pickups/PickupForm';
 import { pickupColumns } from '@/features/pickups/pickupColumns';
 import { errorMessage, useGetPickupsQuery } from '@/store/api';
 import { usePalette } from '@/theme';
@@ -19,9 +18,8 @@ export default function PickupsScreen() {
   const palette = usePalette();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(ROWS_PER_PAGE_OPTIONS[0]);
-  // The form: closed (null), new pickup (0), or editing the pickup with that id.
-  const [formRecordId, setFormRecordId] = useState<number | null>(null);
-  // The chevron at the end of each row opens the pickup's details; tapping the row opens the form.
+  // The chevron at the end of each row opens the pickup's details; tapping the row opens the
+  // edit form (/pickups/123/edit).
   // Phones / portrait: REG / HLF. Landscape and wide windows: REGULAR / HALF.
   const compact = useCompactLayout();
   const columns = useMemo(
@@ -49,20 +47,17 @@ export default function PickupsScreen() {
       {...pull}
       footer={
         // Opens the form for a new pickup.
-        <BlockButton icon="calendar-plus" iconPosition="left" onPress={() => setFormRecordId(0)}>
+        <BlockButton icon="calendar-plus" iconPosition="left" onPress={() => router.push('/pickups/new')}>
           Schedule a Pickup
         </BlockButton>
       }
     >
-      {/* Mounted only while open, so each open starts fresh (empty, or the record as saved). */}
-      {formRecordId !== null && <PickupForm recordId={formRecordId} onClose={() => setFormRecordId(null)} />}
-
       <AppDataTable
         columns={columns}
         hideHeader // Each row's two lines (tracking # / name, date / status) need no titles.
         rows={shown?.data ?? []}
         keyExtractor={(r) => r.id}
-        onRowPress={(r) => setFormRecordId(r.id)}
+        onRowPress={(r) => router.push({ pathname: '/pickups/[id]/edit', params: { id: String(r.id) } })}
         rowAccessibilityLabel={(r) => `${join(', ', r.pickUpFullName, r.trackingNo, r.status)}. Edit pickup`}
         // Rows that were already reminded get the light blue tint (the web app also marks them blue).
         rowStyle={(r) => (r.reminded ? { backgroundColor: palette.tint } : undefined)}

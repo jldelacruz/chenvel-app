@@ -1,7 +1,8 @@
 import { skipToken } from '@reduxjs/toolkit/query';
-import { Children, useState, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { ActivityIndicator, Button, Switch, Text, useTheme } from 'react-native-paper';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, useTheme } from 'react-native-paper';
 
 import { JAPAN_COUNTRY_ID, toOptions, type Town } from '@/api/lookups';
 import {
@@ -14,19 +15,21 @@ import {
   PRIVATE_TIME_TO,
   SAGAWA_FORWARDER_ID,
 } from '@/api/pickups';
+import { BlockButton } from '@/components/BlockButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DateField } from '@/components/DateField';
-import { FormModal } from '@/components/FormModal';
+import { EmptyState } from '@/components/EmptyState';
+import { FormBanner, FormNotice, FormRow, FormSection } from '@/components/FormLayout';
+import { Screen } from '@/components/Screen';
 import { SelectField } from '@/components/SelectField';
+import { SwitchField } from '@/components/SwitchField';
 import { TextField } from '@/components/TextField';
 import {
   errorMessage,
   useAddPickupMutation,
   useGetPickupQuery,
   useUpdatePickupMutation,
-  useGetAgentsQuery,
   useGetCitiesQuery,
-  useGetCompaniesQuery,
   useGetCreditLimitQuery,
   useGetStatesQuery,
   useGetTownsQuery,
@@ -34,7 +37,7 @@ import {
   useLazyGetTownByIdQuery,
   useLazyGetTownByPostalQuery,
 } from '@/store/api';
-import { fontFamilies, radii, usePalette } from '@/theme';
+import { useAppSelector } from '@/store';
 import { formatMoney } from '@/utils/format';
 
 import {
@@ -53,68 +56,48 @@ const FROM_OPTIONS = timeOptions(PICKUP_TIMES_FROM);
 const TO_OPTIONS = timeOptions(PICKUP_TIMES_TO);
 const STATUS_OPTIONS = PICKUP_STATUSES.map((s) => ({ value: s, label: s }));
 
-/** From this window width up, the three sections sit side by side. */
-const THREE_COLUMNS = 1000;
-
 const digits = (s: string) => s.replace(/\D/g, '');
 
 type Notice = { type: 'success' | 'error'; text: string } | null;
 
-type Props = {
-  /** The pickup to edit, or 0 for a new one. */
-  recordId?: number;
-  onClose: () => void;
-};
-
 /**
- * Pickup form in a pop-up: "New Pick-Up" (recordId 0) or "Edit Pick-Up". Mount it only while
- * open: closing it throws away what was typed.
+ * The pickup form as its own screen: "Schedule a Pickup" (recordId 0, /pickups/new) or
+ * "Edit Pickup" (/pickups/123/edit). Phone / portrait first: one column of fields with the save
+ * button pinned at the bottom. On web / landscape it is as wide as the other screens (`wide`).
  */
-export function PickupForm({ recordId = 0, onClose }: Props) {
+export function PickupFormScreen({ recordId }: { recordId: number }) {
   const theme = useTheme();
   // Always load the latest copy of the record, not a cached one.
   const record = useGetPickupQuery(recordId || skipToken, { refetchOnMountOrArgChange: true });
+  const newForm = useNewPickupForm();
 
-  if (!recordId) return <PickupFormContent recordId={0} initialValues={emptyPickupForm} onClose={onClose} />;
+  if (!recordId) return <PickupFormContent recordId={0} initialValues={newForm} />;
 
   if (record.currentData) {
-    return (
-      <PickupFormContent recordId={recordId} initialValues={fromPickupRecord(record.currentData)} onClose={onClose} />
-    );
+    return <PickupFormContent recordId={recordId} initialValues={fromPickupRecord(record.currentData)} />;
   }
 
   // Loading the record, or it failed to load.
   return (
-    <FormModal visible title="Edit Pick-Up" onDismiss={onClose} onSubmit={() => {}} submitDisabled>
+    <Screen title="Edit Pickup" icon="pencil-outline" subtitle={`Pickup #${recordId}`} wide>
       <View style={styles.loading}>
         {record.isError ? (
           <>
-            <Text variant="bodyMedium" style={{ color: theme.colors.error }}>
-              {errorMessage(record.error)}
-            </Text>
+            <EmptyState icon="alert-circle-outline" message={errorMessage(record.error)} />
             <Button mode="outlined" icon="refresh" onPress={record.refetch}>
               Try again
             </Button>
           </>
         ) : (
-          <ActivityIndicator accessibilityLabel="Loading pickup" />
+          <ActivityIndicator accessibilityLabel="Loading pickup" color={theme.colors.primary} />
         )}
       </View>
-    </FormModal>
+    </Screen>
   );
 }
 
-function PickupFormContent({
-  recordId,
-  initialValues,
-  onClose,
-}: {
-  recordId: number;
-  initialValues: PickupFormValues;
-  onClose: () => void;
-}) {
-  const theme = useTheme();
-  const wide = useWindowDimensions().width >= THREE_COLUMNS;
+function PickupFormContent({ recordId, initialValues }: { recordId: number; initialValues: PickupFormValues }) {
+  const newForm = useNewPickupForm();
   const editing = recordId > 0;
   // Like the web app: picked-up or scheduled pickups can't be changed any more.
   const locked = editing && LOCKED_PICKUP_STATUSES.includes(initialValues.status);
@@ -125,9 +108,9 @@ function PickupFormContent({
   const [islandCharge, setIslandCharge] = useState<number | null>(null);
   const [askNoDefiniteTime, setAskNoDefiniteTime] = useState(false);
 
-  // Dropdown lists: each loads once its parent is chosen (company -> agent, prefecture -> city -> town).
-  const companies = useGetCompaniesQuery();
-  const agents = useGetAgentsQuery(values.company || skipToken);
+  // Company and agent aren't on the form: a new pickup gets the signed-in user's (useNewPickupForm),
+  // an edited one keeps its own. Both are still sent when saving (toNewPickup).
+  // Dropdown lists: each loads once its parent is chosen (prefecture -> city -> town).
   const states = useGetStatesQuery(JAPAN_COUNTRY_ID);
   const cities = useGetCitiesQuery(values.prefecture || skipToken);
   const towns = useGetTownsQuery(values.city || skipToken);
@@ -213,7 +196,6 @@ function PickupFormContent({
         pickupPostal: v.pickupPostal || last.pickupPostal || '',
         pickupAddress: v.pickupAddress || last.pickupAddress || '',
         ...(v.town === 0 && last.town ? { prefecture: last.prefecture ?? 0, city: last.city ?? 0, town: last.town } : {}),
-        ...(v.company === 0 && last.company ? { company: last.company, agent: last.agent ?? 0 } : {}),
       }));
     } catch {
       // New client: nothing to fill in.
@@ -223,7 +205,13 @@ function PickupFormContent({
   // --- Saving ---
 
   const submit = () => {
-    const found = validatePickup(values);
+    const { company, agent, ...found } = validatePickup(values);
+    // No field to fix these on: the account itself has no company / agent.
+    if (company || agent) {
+      setErrors(found);
+      setNotice({ type: 'error', text: 'Your account has no company or agent, so pickups can’t be saved. Please contact the office.' });
+      return;
+    }
     if (Object.keys(found).length) {
       setErrors(found);
       setNotice({ type: 'error', text: 'Please check the fields marked in red.' });
@@ -252,10 +240,10 @@ function PickupFormContent({
       if (!/success/i.test(message)) {
         setNotice({ type: 'error', text: message || 'The pickup was not saved.' });
       } else if (editing) {
-        onClose(); // The table reloads with the change.
+        goBack(); // The details and the list reload with the change.
       } else {
-        // Like the web app: stay open with an empty form, ready for the next pickup.
-        setValues(emptyPickupForm);
+        // Like the web app: stay with an empty form, ready for the next pickup.
+        setValues(newForm);
         setErrors({});
         setIslandCharge(null);
         setNotice({ type: 'success', text: message });
@@ -267,237 +255,228 @@ function PickupFormContent({
 
   // --- Layout ---
 
-  const footer = notice && (
-    <Text
-      variant="bodyMedium"
-      accessibilityRole="alert"
-      style={{ color: notice.type === 'error' ? theme.colors.error : theme.colors.primary }}
-    >
-      {notice.text}
-    </Text>
+  const footer = (
+    <View style={styles.footer}>
+      <FormNotice notice={notice} />
+      <BlockButton
+        icon={editing ? 'content-save-outline' : 'calendar-check'}
+        iconPosition="left"
+        onPress={submit}
+        loading={saving}
+        disabled={locked || creditLevel === 'error'}
+      >
+        {editing ? 'Save Changes' : 'Save'}
+      </BlockButton>
+    </View>
   );
 
   return (
     <>
-      <FormModal
-        visible
-        title={editing ? 'Edit Pick-Up' : 'New Pick-Up'}
-        onDismiss={onClose}
-        onSubmit={submit}
-        loading={saving}
-        submitDisabled={locked || creditLevel === 'error'}
+      <Screen
+        title={editing ? 'Edit Pickup' : 'Schedule a Pickup'}
+        wide // Same width as the other screens on web / landscape.
+        icon={editing ? 'pencil-outline' : 'calendar-plus'}
+        subtitle={editing ? values.trackingNo || `Pickup #${recordId}` : 'Fill in the pickup and client details.'}
         footer={footer}
       >
         {locked && (
-          <Banner tone="error">
-            This pickup is already {initialValues.status} and can no longer be edited.
-          </Banner>
+          <FormBanner tone="error">This pickup is already {initialValues.status} and can no longer be edited.</FormBanner>
         )}
         {creditLevel === 'warning' && (
-          <Banner tone="warning">
+          <FormBanner tone="warning">
             Please settle your balance before reaching your credit limit. Balance: {formatMoney(payable)}
-          </Banner>
+          </FormBanner>
         )}
         {creditLevel === 'error' && (
-          <Banner tone="error">
+          <FormBanner tone="error">
             You have reached your credit limit. Your current balance is {formatMoney(payable)}. To continue, bring
             your balance within your credit limit or make a deposit first.
-          </Banner>
+          </FormBanner>
         )}
 
-        <View style={[styles.sections, wide && styles.sectionsWide]}>
-          <Section title="Schedule">
-            <TextField label="Tracking #" value={values.trackingNo} disabled />
-            <DateField
-              label="Date Pick-up"
-              value={values.datePickup}
-              onChange={(datePickup) => update({ datePickup })}
-              error={errors.datePickup}
-              disablePast={!editing}
-            />
-            <View style={styles.switchRow}>
-              <Text variant="bodyLarge">Private?</Text>
-              <Switch value={values.isPrivate} onValueChange={changePrivate} disabled={sagawa} />
-            </View>
+        <FormSection title="Schedule">
+          {editing && <TextField label="Tracking #" icon="barcode" value={values.trackingNo || '-'} disabled />}
+          <DateField
+            label="Pick-up Date *"
+            value={values.datePickup}
+            onChange={(datePickup) => update({ datePickup })}
+            error={errors.datePickup}
+            disablePast={!editing}
+          />
+          <SwitchField
+            label="Private pickup"
+            icon="lock-outline"
+            value={values.isPrivate}
+            onChange={changePrivate}
+            disabled={sagawa}
+          />
+          <SelectField
+            label="Forwarder"
+            value={values.forwarder}
+            options={FORWARDERS}
+            onChange={changeForwarder}
+            error={errors.forwarder}
+          />
+          {/* Short values: side by side even on phones. */}
+          <FormRow>
             <SelectField
-              label="Forwarder"
-              value={values.forwarder}
-              options={FORWARDERS}
-              onChange={changeForwarder}
-              error={errors.forwarder}
-            />
-            <Row>
-              <SelectField
-                label="From"
-                value={values.timeFrom}
-                options={FROM_OPTIONS}
-                onChange={(timeFrom) => update({ timeFrom })}
-                disabled={values.isPrivate}
-                error={errors.timeFrom}
-              />
-              <SelectField
-                label="To"
-                value={values.timeTo}
-                options={TO_OPTIONS}
-                onChange={(timeTo) => update({ timeTo })}
-                disabled={values.isPrivate}
-                error={errors.timeTo}
-              />
-            </Row>
-            <SelectField
-              label="Company"
-              value={values.company}
-              options={toOptions(companies.data)}
-              loading={companies.isFetching}
-              onChange={(company) => update({ company, agent: 0 })}
-              error={errors.company}
-              searchable
+              label="From *"
+              value={values.timeFrom}
+              options={FROM_OPTIONS}
+              onChange={(timeFrom) => update({ timeFrom })}
+              disabled={values.isPrivate}
+              error={errors.timeFrom}
             />
             <SelectField
-              label="Agent"
-              value={values.agent}
-              options={toOptions(agents.currentData)}
-              loading={agents.isFetching}
-              disabled={!values.company}
-              onChange={(agent) => update({ agent })}
-              error={errors.agent}
-              searchable
+              label="To *"
+              value={values.timeTo}
+              options={TO_OPTIONS}
+              onChange={(timeTo) => update({ timeTo })}
+              disabled={values.isPrivate}
+              error={errors.timeTo}
             />
-            <TextField
-              label="Operator"
-              value={values.operator}
-              onChangeText={(t) => update({ operator: t.toUpperCase() })}
-              autoCapitalize="characters"
-            />
-          </Section>
+          </FormRow>
+          <TextField
+            label="Operator (optional)"
+            icon="headset"
+            value={values.operator}
+            onChangeText={(t) => update({ operator: t.toUpperCase() })}
+            autoCapitalize="characters"
+          />
+        </FormSection>
 
-          <Section title="Client Details">
-            <TextField
-              label="Phone #"
-              value={values.pickupPhone}
-              onChangeText={(t) => update({ pickupPhone: digits(t) })}
-              onBlur={lookUpPhone}
-              keyboardType="phone-pad"
-              error={errors.pickupPhone}
-            />
-            <Row>
-              <TextField
-                label="Last Name"
-                value={values.pickupLname}
-                onChangeText={(t) => update({ pickupLname: t.toUpperCase() })}
-                autoCapitalize="characters"
-                error={errors.pickupLname}
-              />
-              <TextField
-                label="First Name"
-                value={values.pickupFname}
-                onChangeText={(t) => update({ pickupFname: t.toUpperCase() })}
-                autoCapitalize="characters"
-                error={errors.pickupFname}
-              />
-            </Row>
-            <TextField
-              label="Postal Code"
-              value={values.pickupPostal}
-              onChangeText={(pickupPostal) => update({ pickupPostal })}
-              onBlur={lookUpPostal}
-              keyboardType="numbers-and-punctuation"
-              error={errors.pickupPostal}
-            />
-            <SelectField
-              label="Prefecture"
-              value={values.prefecture}
-              options={toOptions(states.data)}
-              loading={states.isFetching}
-              onChange={(prefecture) => update({ prefecture, city: 0, town: 0 })}
-              error={errors.prefecture}
-            />
-            <SelectField
-              label="City"
-              value={values.city}
-              options={toOptions(cities.currentData)}
-              loading={cities.isFetching}
-              disabled={!values.prefecture}
-              onChange={(city) => update({ city, town: 0 })}
-              error={errors.city}
-            />
-            <SelectField
-              label="Town"
-              value={values.town}
-              options={toOptions(towns.currentData)}
-              loading={towns.isFetching}
-              disabled={!values.city}
-              onChange={changeTown}
-              error={errors.town}
-            />
-            {islandCharge !== null && (
-              <Banner tone="warning">
-                This area has an Island Charge of {formatMoney(islandCharge)} per box. Please contact our office.
-              </Banner>
-            )}
-            <TextField
-              label="Street Address"
-              value={values.pickupAddress}
-              onChangeText={(t) => update({ pickupAddress: t.toUpperCase() })}
-              autoCapitalize="characters"
-              multiline
-              numberOfLines={3}
-              error={errors.pickupAddress}
-            />
-          </Section>
+        <FormSection title="Client">
+          <TextField
+            label="Phone # *"
+            icon="phone-outline"
+            value={values.pickupPhone}
+            onChangeText={(t) => update({ pickupPhone: digits(t) })}
+            onBlur={lookUpPhone}
+            keyboardType="phone-pad"
+            error={errors.pickupPhone}
+          />
+          <TextField
+            label="Last Name *"
+            icon="account-outline"
+            value={values.pickupLname}
+            onChangeText={(t) => update({ pickupLname: t.toUpperCase() })}
+            autoCapitalize="characters"
+            error={errors.pickupLname}
+          />
+          <TextField
+            label="First Name *"
+            icon="account-outline"
+            value={values.pickupFname}
+            onChangeText={(t) => update({ pickupFname: t.toUpperCase() })}
+            autoCapitalize="characters"
+            error={errors.pickupFname}
+          />
+          <TextField
+            label="Postal Code *"
+            icon="mailbox-outline"
+            value={values.pickupPostal}
+            onChangeText={(pickupPostal) => update({ pickupPostal })}
+            onBlur={lookUpPostal}
+            keyboardType="numbers-and-punctuation"
+            error={errors.pickupPostal}
+          />
+          <SelectField
+            label="Prefecture *"
+            value={values.prefecture}
+            options={toOptions(states.data)}
+            loading={states.isFetching}
+            onChange={(prefecture) => update({ prefecture, city: 0, town: 0 })}
+            error={errors.prefecture}
+          />
+          <SelectField
+            label="City *"
+            value={values.city}
+            options={toOptions(cities.currentData)}
+            loading={cities.isFetching}
+            disabled={!values.prefecture}
+            onChange={(city) => update({ city, town: 0 })}
+            error={errors.city}
+          />
+          <SelectField
+            label="Town *"
+            value={values.town}
+            options={toOptions(towns.currentData)}
+            loading={towns.isFetching}
+            disabled={!values.city}
+            onChange={changeTown}
+            error={errors.town}
+          />
+          {islandCharge !== null && (
+            <FormBanner tone="warning">
+              This area has an Island Charge of {formatMoney(islandCharge)} per box. Please contact our office.
+            </FormBanner>
+          )}
+          <TextField
+            label="Street Address *"
+            icon="home-outline"
+            value={values.pickupAddress}
+            onChangeText={(t) => update({ pickupAddress: t.toUpperCase() })}
+            autoCapitalize="characters"
+            multiline
+            numberOfLines={3}
+            error={errors.pickupAddress}
+          />
+        </FormSection>
 
-          <Section title="Pick-Up Details">
-            <Row>
-              <TextField
-                label="Reg (Qty) Pick-Up"
-                value={values.pickupBoxRegQty}
-                onChangeText={(t) => update({ pickupBoxRegQty: digits(t) })}
-                keyboardType="number-pad"
-                error={errors.pickupBoxRegQty}
-              />
-              <TextField
-                label="Half (Qty) Pick-Up"
-                value={values.pickupBoxHalfQty}
-                onChangeText={(t) => update({ pickupBoxHalfQty: digits(t) })}
-                keyboardType="number-pad"
-                error={errors.pickupBoxHalfQty}
-              />
-            </Row>
-            <Row>
-              <TextField
-                label="Pasabay Empty Box"
-                value={values.emptyBoxRegQty}
-                onChangeText={(t) => update({ emptyBoxRegQty: digits(t) })}
-                keyboardType="number-pad"
-                disabled={sagawa}
-                error={errors.emptyBoxRegQty}
-              />
-              <TextField label="Total Payable (Empty Box)" value={formatMoney(emptyBoxPayable)} disabled />
-            </Row>
+        <FormSection title="Boxes">
+          {/* Short numbers: side by side even on phones. */}
+          <FormRow>
             <TextField
-              label="Memo"
-              value={values.memo}
-              onChangeText={(t) => update({ memo: t.toUpperCase() })}
-              autoCapitalize="characters"
-              multiline
-              numberOfLines={3}
+              label="Regular"
+              value={values.pickupBoxRegQty}
+              onChangeText={(t) => update({ pickupBoxRegQty: digits(t) })}
+              keyboardType="number-pad"
+              error={errors.pickupBoxRegQty}
             />
             <TextField
-              label="Japanese"
-              value={values.japanese}
-              onChangeText={(japanese) => update({ japanese })}
-              multiline
-              numberOfLines={3}
+              label="Half"
+              value={values.pickupBoxHalfQty}
+              onChangeText={(t) => update({ pickupBoxHalfQty: digits(t) })}
+              keyboardType="number-pad"
+              error={errors.pickupBoxHalfQty}
             />
-            <SelectField
-              label="Status"
-              value={values.status}
-              options={STATUS_OPTIONS}
-              onChange={(status) => update({ status })}
-            />
-          </Section>
-        </View>
-      </FormModal>
+          </FormRow>
+          <TextField
+            label="Pasabay Empty Boxes"
+            icon="package-variant"
+            value={values.emptyBoxRegQty}
+            onChangeText={(t) => update({ emptyBoxRegQty: digits(t) })}
+            keyboardType="number-pad"
+            disabled={sagawa}
+            error={errors.emptyBoxRegQty}
+          />
+          <TextField
+            label="Total Payable (Empty Boxes)"
+            icon="cash"
+            value={formatMoney(emptyBoxPayable)}
+            disabled
+          />
+        </FormSection>
+
+        <FormSection title="Notes">
+          <TextField
+            label="Memo (optional)"
+            value={values.memo}
+            onChangeText={(t) => update({ memo: t.toUpperCase() })}
+            autoCapitalize="characters"
+            multiline
+            numberOfLines={3}
+          />
+          <TextField
+            label="Japanese (optional)"
+            value={values.japanese}
+            onChangeText={(japanese) => update({ japanese })}
+            multiline
+            numberOfLines={3}
+          />
+          <SelectField label="Status" value={values.status} options={STATUS_OPTIONS} onChange={(status) => update({ status })} />
+        </FormSection>
+      </Screen>
 
       <ConfirmDialog
         visible={askNoDefiniteTime}
@@ -510,61 +489,19 @@ function PickupFormContent({
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.section}>
-      <Text variant="labelLarge" style={[styles.sectionTitle, { color: theme.colors.onSurfaceVariant }]}>
-        {title.toUpperCase()}
-      </Text>
-      {children}
-    </View>
-  );
+/**
+ * An empty form for a new pickup, with the company and agent of the signed-in user (not shown on the
+ * form, but sent when saving). 0 when the account has none; saving then says so.
+ */
+function useNewPickupForm(): PickupFormValues {
+  const user = useAppSelector((state) => state.auth.session?.user);
+  return { ...emptyPickupForm, company: user?.companyId || 0, agent: user?.agentId || 0 };
 }
 
-/** Two fields side by side, equal width. */
-function Row({ children }: { children: ReactNode }) {
-  return (
-    <View style={styles.row}>
-      {Children.toArray(children).map((child, i) => (
-        <View key={i} style={styles.cell}>
-          {child}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** Coloured message box (Paper's Banner can't be coloured per message). */
-function Banner({ tone, children }: { tone: 'warning' | 'error'; children: ReactNode }) {
-  const palette = usePalette();
-  const theme = useTheme();
-  // Tinted background with darker text of the same hue (like the status badges).
-  const colours =
-    tone === 'warning'
-      ? { backgroundColor: palette.warningBg, borderColor: palette.warningBg, color: palette.warning }
-      : { backgroundColor: theme.colors.errorContainer, borderColor: theme.colors.errorContainer, color: theme.colors.onErrorContainer };
-  return (
-    <View
-      style={[styles.banner, { backgroundColor: colours.backgroundColor, borderColor: colours.borderColor }]}
-      accessibilityRole="alert"
-    >
-      <Text variant="bodyMedium" style={[styles.bannerText, { color: colours.color }]}>
-        {children}
-      </Text>
-    </View>
-  );
-}
+/** Back to where the form was opened from (the pickup's details or the list). */
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/pickups'));
 
 const styles = StyleSheet.create({
-  loading: { padding: 48, alignItems: 'center', gap: 12 },
-  sections: { gap: 24 },
-  sectionsWide: { flexDirection: 'row', alignItems: 'flex-start' },
-  section: { flex: 1, gap: 12 },
-  sectionTitle: { letterSpacing: 1 },
-  row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  cell: { flex: 1 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
-  banner: { borderRadius: radii.sm, borderWidth: 1, padding: 12 },
-  bannerText: { fontFamily: fontFamilies.medium },
+  loading: { paddingVertical: 32, alignItems: 'center', gap: 12 },
+  footer: { gap: 10 },
 });

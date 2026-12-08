@@ -1,6 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query';
-import { useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 
@@ -10,7 +10,6 @@ import { detailBadgeStyle, DetailSection, type DetailRow } from '@/components/De
 import { EmptyState } from '@/components/EmptyState';
 import { Screen } from '@/components/Screen';
 import { StatusBadge } from '@/components/StatusBadge';
-import { PickupForm } from '@/features/pickups/PickupForm';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAppSelector } from '@/store';
 import { errorMessage, selectListedPickup, useGetPickupQuery } from '@/store/api';
@@ -21,7 +20,6 @@ export default function PickupDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const pickupId = Number(id);
   const validId = Number.isInteger(pickupId) && pickupId > 0;
-  const [editing, setEditing] = useState(false);
 
   // GET /pickup/{id}: the full record (memo, forwarder, pasabay boxes...), with places and
   // company / agent as ids only.
@@ -63,14 +61,13 @@ export default function PickupDetailsScreen() {
       {...pull}
       footer={
         validId ? (
-          <BlockButton icon="pencil-outline" iconPosition="left" onPress={() => setEditing(true)}>
+          <BlockButton icon="pencil-outline" iconPosition="left" onPress={() => router.push({ pathname: '/pickups/[id]/edit', params: { id: String(pickupId) } })}
+          >
             Edit Pickup
           </BlockButton>
         ) : undefined
       }
     >
-      {/* The same form as tapping the row on Pickups; saving reloads these details. */}
-      {editing && <PickupForm recordId={pickupId} onClose={() => setEditing(false)} />}
       {content}
     </Screen>
   );

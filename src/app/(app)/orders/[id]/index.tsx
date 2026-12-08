@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from 'react-native-paper';
 
 import { orderNumber, type EmptyBoxOrder } from '@/api/emptyBoxes';
+import { BlockButton } from '@/components/BlockButton';
 import { detailBadgeStyle, DetailSection, type DetailRow } from '@/components/DetailRows';
 import { EmptyState } from '@/components/EmptyState';
 import { Screen } from '@/components/Screen';
@@ -13,7 +14,7 @@ import { selectListedOrder } from '@/store/api';
 import { formatDate, formatMoney, join } from '@/utils/format';
 
 /**
- * Order details, opened from the chevron or a row on Orders (/orders/123). The API has no endpoint
+ * Order details, opened from the chevron on Orders (/orders/123). The API has no endpoint
  * for one order, so this shows the order's row from the Orders list (which has all its fields).
  */
 export default function OrderDetailsScreen() {
@@ -46,13 +47,24 @@ export default function OrderDetailsScreen() {
       icon="cart-outline"
       wide // Same width as the Orders list on web / landscape.
       subtitle={order?.name || (validId ? `Order #${orderId}` : undefined)}
+      footer={
+        validId ? (
+          <BlockButton
+            icon="pencil-outline"
+            iconPosition="left"
+            onPress={() => router.push({ pathname: '/orders/[id]/edit', params: { id: String(orderId) } })}
+          >
+            Edit Order
+          </BlockButton>
+        ) : undefined
+      }
     >
       {content}
     </Screen>
   );
 }
 
-/** The order's details in four cards; empty lines and cards are left out. */
+/** The order's details in four cards; every line is shown, with "-" for an empty value. */
 function OrderDetails({ order }: { order: EmptyBoxOrder }) {
   const regular = Number(order.regQty) || 0;
   const half = Number(order.halfQty) || 0;

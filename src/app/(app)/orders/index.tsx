@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 
 import { orderNumber, type EmptyBoxOrder } from '@/api/emptyBoxes';
 import { AppDataTable } from '@/components/AppDataTable';
+import { BlockButton } from '@/components/BlockButton';
 import { Screen } from '@/components/Screen';
 import { orderColumns } from '@/features/orders/orderColumns';
 import { useCompactLayout } from '@/hooks/useCompactLayout';
@@ -30,14 +31,27 @@ export default function OrdersScreen() {
   const shown = currentData ?? (isFetching ? data : undefined);
 
   return (
-    <Screen icon="cart-outline" title="Orders" subtitle="Empty box orders." wide {...pull}>
+    <Screen
+      icon="cart-outline"
+      title="Orders"
+      subtitle="Empty box orders."
+      wide
+      {...pull}
+      footer={
+        // Opens the form for a new order.
+        <BlockButton icon="cart-plus" iconPosition="left" onPress={() => router.push('/orders/new')}>
+          Order a Box
+        </BlockButton>
+      }
+    >
       <AppDataTable
         columns={columns}
         hideHeader // Each row's lines (order # / name / boxes, date / status) need no titles.
         rows={shown?.data ?? []}
         keyExtractor={(r) => r.id}
-        onRowPress={openOrder} // Same as the chevron: Order Details.
-        rowAccessibilityLabel={(r) => `${join(', ', orderNumber(r), r.name, r.status)}. View order`}
+        // Like Pickups: the chevron opens the details, tapping the row opens the edit form.
+        onRowPress={(r) => router.push({ pathname: '/orders/[id]/edit', params: { id: String(r.id) } })}
+        rowAccessibilityLabel={(r) => `${join(', ', orderNumber(r), r.name, r.status)}. Edit order`}
         loading={isFetching && !shown}
         stale={!currentData && isFetching && !!data}
         error={error && !isFetching ? errorMessage(error) : null}

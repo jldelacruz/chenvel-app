@@ -17,8 +17,18 @@ import {
 } from '@/api/packages';
 import { logsFromResponse, type PaymentLog, type PaymentLogKind } from '@/api/paymentLogs';
 import type { Payment, PaymentApplication, PaymentFilter } from '@/api/payments';
-import type { EmptyBoxesResponse, EmptyBoxFilter, EmptyBoxOrder } from '@/api/emptyBoxes';
-import type { CreditLimit, NamedItem, Town } from '@/api/lookups';
+import type {
+  EmptyBoxesResponse,
+  EmptyBoxFilter,
+  EmptyBoxOrder,
+  LastOrder,
+  NewOrder,
+  OrderRate,
+  OrderRateArgs,
+  OrderRecord,
+  SaveOrderResponse,
+} from '@/api/emptyBoxes';
+import type { AgentItem, CreditLimit, NamedItem, StateItem, Town } from '@/api/lookups';
 import type {
   LastPickup,
   NewPickup,
@@ -88,7 +98,7 @@ export type EmptyBoxesArgs = { filter: EmptyBoxFilter; start: number; length: nu
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Pickups', 'Pickup', 'Payments'],
+  tagTypes: ['Pickups', 'Pickup', 'Payments', 'Orders', 'Order'],
   keepUnusedDataFor: 300,
   refetchOnMountOrArgChange: 30,
   endpoints: (build) => ({
@@ -178,12 +188,22 @@ export const api = createApi({
       query: () => '/company',
       keepUnusedDataFor: 3600,
     }),
-    getAgents: build.query<NamedItem[], number>({
+    getAgents: build.query<AgentItem[], number>({
       query: (companyId) => `/agents/${companyId}`,
       keepUnusedDataFor: 3600,
     }),
-    getStates: build.query<NamedItem[], number>({
+    getStates: build.query<StateItem[], number>({
       query: (countryId) => `/states/${countryId}`,
+      keepUnusedDataFor: 3600,
+    }),
+    // Provinces of the Philippines (their own table, not /states/{countryId}).
+    getStatesPh: build.query<NamedItem[], void>({
+      query: () => '/statesph',
+      keepUnusedDataFor: 3600,
+    }),
+    // Cities of a province of the Philippines, for the destinations of a COD order.
+    getCitiesPh: build.query<NamedItem[], number>({
+      query: (stateId) => `/citiesph/${stateId}`,
       keepUnusedDataFor: 3600,
     }),
     getCities: build.query<NamedItem[], number>({
@@ -218,6 +238,35 @@ export const api = createApi({
         params: { ...filter, start, length },
       }),
       transformResponse: pageByIdDesc<EmptyBoxOrder>,
+      providesTags: ['Orders'],
+    }),
+    // Order form (ported from commit f97e953). Saving an order reloads the orders list.
+    addOrder: build.mutation<SaveOrderResponse, NewOrder>({
+      query: (order) => ({ url: '/emptybox', method: 'POST', body: order }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Orders']),
+    }),
+    // TODO: check these two URLs against the web app's getOrder / updateOrder (assumed here).
+    getOrder: build.query<OrderRecord, number>({
+      query: (id) => `/emptybox/${id}`,
+      providesTags: (_result, _error, id) => [{ type: 'Order', id }],
+    }),
+    updateOrder: build.mutation<SaveOrderResponse, { id: number; order: NewOrder }>({
+      query: ({ id, order }) => ({ url: `/emptybox/${id}`, method: 'PUT', body: order }),
+      invalidatesTags: (_result, error, { id }) => (error ? [] : ['Orders', { type: 'Order', id }]),
+    }),
+    // Price of one box to a destination (COD orders).
+    getOrderRate: build.query<OrderRate, OrderRateArgs>({
+      query: ({ prefecture, agent, equivalent, cityId, postalCode }) => ({
+        url: '/emptybox/rate',
+        params: { prefecture, agent, equivalent, cityId, postalCode },
+      }),
+    }),
+    getLastOrderByPhone: build.query<LastOrder | null, string>({
+      query: (phoneNumber) => ({ url: '/emptybox/lastOrder', params: { companyId: 0, phoneNumber } }),
+    }),
+    // Whether this client gets plain boxes; a 404 means "no".
+    checkPlainBox: build.query<{ message?: string }, { name: string; townId: number; phone: string }>({
+      query: (client) => ({ url: '/dynamic/validation', params: { ...client, module: 'Order', type: 'Plain Box' } }),
     }),
     // Response shape not known yet, so it stays `unknown` until it has been logged and typed.
     // e.g. /package/filter?PaymentStatus=UNPAID&SearchBy=Box%20Number&SearchValue=114EB194&Start=0&Length=10
@@ -264,6 +313,15 @@ export const {
   useGetCreditLimitQuery,
   useGetAllPackagesQuery,
   useGetEmptyBoxesQuery,
+  useAddOrderMutation,
+  useGetOrderQuery,
+  useUpdateOrderMutation,
+  useGetOrderRateQuery,
+  useLazyGetOrderRateQuery,
+  useLazyGetLastOrderByPhoneQuery,
+  useLazyCheckPlainBoxQuery,
+  useGetStatesPhQuery,
+  useGetCitiesPhQuery,
   useLazySearchPackagesQuery,
   useGetPackageDetailsQuery,
 } = api;

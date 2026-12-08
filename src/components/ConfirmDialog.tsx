@@ -20,7 +20,7 @@ type Props = {
 
 /**
  * Yes / No question. Use this instead of Alert.alert / window.confirm, which do nothing on web.
- * Shows above an open FormModal.
+ * Shows above anything else on the screen, including other pop-ups.
  */
 export function ConfirmDialog({
   visible,
