@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { Button, Dialog, HelperText, TextInput } from 'react-native-paper';
+import { Button, Dialog, HelperText, Text, TextInput } from 'react-native-paper';
 
 import { formatMoney } from '@/utils/format';
 
@@ -9,6 +9,8 @@ import { AppDialog } from './AppDialog';
 type Props = {
   visible: boolean;
   title: string;
+  /** Optional line(s) under the title, e.g. which payment the amount comes from. */
+  message?: string;
   /** Smallest amount accepted (inclusive). Default: anything above 0. */
   min?: number;
   /** Largest amount accepted (inclusive). */
@@ -19,17 +21,22 @@ type Props = {
 };
 
 /** Pop-up asking for an amount of money (more than 0, between `min` and `max`). */
-export function AmountDialog({ visible, title, ...form }: Props) {
+export function AmountDialog({ visible, title, message, ...form }: Props) {
   return (
     <AppDialog visible={visible} onDismiss={form.onCancel} maxWidth={420}>
       <Dialog.Title>{title}</Dialog.Title>
+      {!!message && (
+        <Dialog.Content>
+          <Text variant="bodyMedium">{message}</Text>
+        </Dialog.Content>
+      )}
       {/* Only mounted while open, so the input starts empty every time. */}
       {visible && <AmountForm {...form} />}
     </AppDialog>
   );
 }
 
-function AmountForm({ min, max, confirmLabel = 'Apply', onConfirm, onCancel }: Omit<Props, 'visible' | 'title'>) {
+function AmountForm({ min, max, confirmLabel = 'Apply', onConfirm, onCancel }: Omit<Props, 'visible' | 'title' | 'message'>) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
 

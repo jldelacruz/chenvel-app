@@ -5,6 +5,9 @@ export type EmptyBoxFilter = Record<string, string | number>;
 /** One empty-box order from GET /emptybox/getAll (EmptyBoxModel; `id` comes from BaseModel). */
 export type EmptyBoxOrder = {
   id: number;
+  /** Order number. Not in EmptyBoxModel's documented fields; read if the server sends it. */
+  orderNo?: string | null;
+  orderNumber?: string | null;
   trackingNo: string;
   postingDate: string;
   deliveryDate: string;
@@ -26,6 +29,12 @@ export type EmptyBoxOrder = {
   halfRate: number | null;
   /** "Regular/Half" counts, formatted by the server. */
   totalOrder: string;
+  /** Order status, if the server sends one. */
+  status?: string | null;
 };
+
+/** The order's number: `orderNo` (or `orderNumber`), else its tracking number, else its id. */
+export const orderNumber = (order: EmptyBoxOrder): string =>
+  String(order.orderNo || order.orderNumber || order.trackingNo || `#${order.id}`);
 
 export type EmptyBoxesResponse = { data: EmptyBoxOrder[]; total: number };

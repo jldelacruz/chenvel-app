@@ -14,7 +14,6 @@ import { Screen } from '@/components/Screen';
 import { fieldStyles } from '@/components/TextField';
 import { TotalAmount } from '@/components/TotalAmount';
 import { PaymentRow, PaymentsHeader } from '@/features/payments/PaymentRow';
-import { useCompactLayout } from '@/hooks/useCompactLayout';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { errorMessage, useGetPaymentsQuery } from '@/store/api';
@@ -32,7 +31,6 @@ export default function PaymentsScreen() {
   const palette = usePalette();
   const dispatch = useAppDispatch();
   // Phones and portrait windows: the date sits above the payor name, and the two amounts share a column.
-  const compact = useCompactLayout();
   const [searchText, setSearchText] = useState('');
   const [query, setQuery] = useState(''); // The search that was last submitted.
   const [page, setPage] = useState(0);
@@ -85,6 +83,7 @@ export default function PaymentsScreen() {
   return (
     <Screen
       title="Payments"
+      icon="credit-card-outline"
       subtitle="Search and review payor balances."
       wide
       {...pull}
@@ -120,7 +119,7 @@ export default function PaymentsScreen() {
 
       <Panel>
         <DataTable>
-          <PaymentsHeader compact={compact} />
+          <PaymentsHeader />
 
           {firstLoad ? (
             <View style={styles.message}>
@@ -146,7 +145,6 @@ export default function PaymentsScreen() {
                 <PaymentRow
                   key={payment.id}
                   payment={payment}
-                  compact={compact}
                   selected={selectedIds.includes(payment.id)}
                   onToggle={toggleSelected}
                 />

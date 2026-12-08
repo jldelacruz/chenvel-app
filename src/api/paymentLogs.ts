@@ -1,3 +1,5 @@
+import { boxSize } from '@/utils/format';
+
 /**
  * Payment history: what a payment was applied to.
  *   GET /payment/package/logs?PaymentId=&Start=&Length=
@@ -45,9 +47,6 @@ const firstText = (log: PaymentLog, fields: string[]): string => {
   return '';
 };
 
-/** Box sizes in short form: "Regular" -> "REG", "Half" -> "HLF" (any letter case, whole words). */
-const shortSize = (equivalent: string) => equivalent.replace(/\bregular\b/gi, 'REG').replace(/\bhalf\b/gi, 'HLF');
-
 /** Who the payment went to: the package's sender, or the empty-box order's name. */
 export const logTitle = (log: PaymentLog, kind: PaymentLogKind): string =>
   firstText(
@@ -60,11 +59,11 @@ export const logTitle = (log: PaymentLog, kind: PaymentLogKind): string =>
 /**
  * The line under the name: the package's size (`equivalent`) and destination, or the empty-box
  * order's number (or the closest thing the server sends: its tracking number, reference number or
- * record id).
+ * record id). Sizes are REG / HLF when `short` (phones / portrait), REGULAR / HALF otherwise.
  */
-export const logReference = (log: PaymentLog, kind: PaymentLogKind): string => {
+export const logReference = (log: PaymentLog, kind: PaymentLogKind, short: boolean): string => {
   if (kind === 'package') {
-    return [shortSize(firstText(log, ['equivalent'])), firstText(log, ['destination'])].filter(Boolean).join(' · ');
+    return [boxSize(firstText(log, ['equivalent']), short), firstText(log, ['destination'])].filter(Boolean).join(' · ');
   }
   const order = firstText(log, ['orderNo', 'orderNumber', 'orderNO', 'emptyBoxNo']);
   if (order) return `Order # ${order}`;

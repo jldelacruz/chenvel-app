@@ -35,3 +35,18 @@ export const formatDate = (value: string | null | undefined): string => {
     ? value
     : `${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}/${date.getFullYear()}`;
 };
+
+/** Names of the box sizes: short (phones / portrait) or in full (landscape / wide windows). */
+export const boxSizeNames = (short: boolean) =>
+  short ? { regular: 'REG', half: 'HLF' } : { regular: 'REGULAR', half: 'HALF' };
+
+/**
+ * A box size as the server writes it ("Regular", "Half"...), with the size names as `boxSizeNames`
+ * gives them: "REG" / "HLF" when `short`, else "REGULAR" / "HALF" (any letter case, whole words).
+ */
+export const boxSize = (equivalent: string | number | null | undefined, short: boolean): string => {
+  const names = boxSizeNames(short);
+  return String(equivalent ?? '')
+    .replace(/\bregular\b/gi, names.regular)
+    .replace(/\bhalf\b/gi, names.half);
+};

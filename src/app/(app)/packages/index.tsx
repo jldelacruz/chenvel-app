@@ -1,17 +1,23 @@
-import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 
+import type { PackageListItem } from '@/api/packages';
 import { AppDataTable } from '@/components/AppDataTable';
-import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { Screen } from '@/components/Screen';
 import { packageColumns } from '@/features/packages/packageColumns';
+import { useCompactLayout } from '@/hooks/useCompactLayout';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { errorMessage, useGetAllPackagesQuery } from '@/store/api';
+import { join } from '@/utils/format';
 
-const ROWS_PER_PAGE_OPTIONS = [10, 25, 50]; // The first option is the default.
+const ROWS_PER_PAGE_OPTIONS = [5, 10, 25, 50]; // The first option is the default.
 
 export default function PackagesScreen() {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(ROWS_PER_PAGE_OPTIONS[0]);
+  // Phones / portrait: REG / HLF. Landscape and wide windows: REGULAR / HALF.
+  const compact = useCompactLayout();
+  const columns = useMemo(() => packageColumns(openPackage, compact), [compact]);
 
   // Paging happens on the server; each page is cached (see src/store/api.ts).
   const { currentData, data, error, isFetching, refetch } = useGetAllPackagesQuery({
@@ -24,12 +30,16 @@ export default function PackagesScreen() {
   const shown = currentData ?? (isFetching ? data : undefined);
 
   return (
-    <Screen title="Packages" subtitle="All packages." fullWidth {...pull}>
+    <Screen icon="package-variant-closed" title="Packages" subtitle="All packages." wide {...pull}>
       <AppDataTable
-        style={styles.table}
-        columns={packageColumns}
+        columns={columns}
+        hideHeader // Each row's lines (box # / sender / size and destination, date / status) need no titles.
         rows={shown?.data ?? []}
         keyExtractor={(r) => r.id}
+        onRowPress={openPackage} // Same as the chevron: Package Details.
+        rowAccessibilityLabel={(r) =>
+          `${join(', ', r.boxno, r.senderFullName, r.equivalent, r.destination, r.status)}. View package`
+        }
         loading={isFetching && !shown}
         stale={!currentData && isFetching && !!data}
         error={error && !isFetching ? errorMessage(error) : null}
@@ -51,7 +61,6 @@ export default function PackagesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  // Nearly full width: a small gap at the sides, smaller than the page padding.
-  table: { marginHorizontal: 8 },
-});
+/** Opens Package Details (/packages/123). */
+const openPackage = (pkg: PackageListItem) =>
+  router.push({ pathname: '/packages/[id]', params: { id: String(pkg.id) } });

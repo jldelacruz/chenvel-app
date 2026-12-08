@@ -1,26 +1,34 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button } from 'react-native-paper';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 
 import { defaultPickupFilter } from '@/api/pickups';
 import { AppDataTable } from '@/components/AppDataTable';
+import { BlockButton } from '@/components/BlockButton';
+import { Screen } from '@/components/Screen';
+import { useCompactLayout } from '@/hooks/useCompactLayout';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
-import { Screen, useScreenPadding } from '@/components/Screen';
 import { PickupForm } from '@/features/pickups/PickupForm';
 import { pickupColumns } from '@/features/pickups/pickupColumns';
 import { errorMessage, useGetPickupsQuery } from '@/store/api';
 import { usePalette } from '@/theme';
 import { join } from '@/utils/format';
 
-const ROWS_PER_PAGE_OPTIONS = [10, 25, 50]; // The first option is the default.
+const ROWS_PER_PAGE_OPTIONS = [5, 10, 25, 50]; // The first option is the default.
 
 export default function PickupsScreen() {
   const palette = usePalette();
-  const padding = useScreenPadding();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(ROWS_PER_PAGE_OPTIONS[0]);
   // The form: closed (null), new pickup (0), or editing the pickup with that id.
   const [formRecordId, setFormRecordId] = useState<number | null>(null);
+  // The chevron at the end of each row opens the pickup's details; tapping the row opens the form.
+  // Phones / portrait: REG / HLF. Landscape and wide windows: REGULAR / HALF.
+  const compact = useCompactLayout();
+  const columns = useMemo(
+    () =>
+      pickupColumns((pickup) => router.push({ pathname: '/pickups/[id]', params: { id: String(pickup.id) } }), compact),
+    [compact],
+  );
 
   // Paging happens on the server; each page is cached (see src/store/api.ts).
   const { currentData, data, error, isFetching, refetch } = useGetPickupsQuery({
@@ -33,19 +41,25 @@ export default function PickupsScreen() {
   const shown = currentData ?? (isFetching ? data : undefined);
 
   return (
-    <Screen title="Pickups" subtitle="Packages scheduled for pickup." fullWidth {...pull}>
-      <View style={[styles.actions, { paddingHorizontal: padding }]}>
-        <Button mode="contained" icon="plus" onPress={() => setFormRecordId(0)}>
-          Add
-        </Button>
-      </View>
-
+    <Screen
+      title="Pickups"
+      icon="truck-outline"
+      subtitle="Packages scheduled for pickup."
+      wide
+      {...pull}
+      footer={
+        // Opens the form for a new pickup.
+        <BlockButton icon="calendar-plus" iconPosition="left" onPress={() => setFormRecordId(0)}>
+          Schedule a Pickup
+        </BlockButton>
+      }
+    >
       {/* Mounted only while open, so each open starts fresh (empty, or the record as saved). */}
       {formRecordId !== null && <PickupForm recordId={formRecordId} onClose={() => setFormRecordId(null)} />}
 
       <AppDataTable
-        style={styles.table}
-        columns={pickupColumns}
+        columns={columns}
+        hideHeader // Each row's two lines (tracking # / name, date / status) need no titles.
         rows={shown?.data ?? []}
         keyExtractor={(r) => r.id}
         onRowPress={(r) => setFormRecordId(r.id)}
@@ -72,9 +86,3 @@ export default function PickupsScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', justifyContent: 'flex-start' },
-  // Nearly full width: a small gap at the sides, smaller than the page padding.
-  table: { marginHorizontal: 8 },
-});

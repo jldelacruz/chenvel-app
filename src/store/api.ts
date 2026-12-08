@@ -7,7 +7,14 @@ import {
 } from '@reduxjs/toolkit/query/react';
 
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/config';
-import type { PackageFilter, PackageListFilter, PackageListItem, PackagesResponse } from '@/api/packages';
+import {
+  packagesFromResponse,
+  type Package,
+  type PackageFilter,
+  type PackageListFilter,
+  type PackageListItem,
+  type PackagesResponse,
+} from '@/api/packages';
 import { logsFromResponse, type PaymentLog, type PaymentLogKind } from '@/api/paymentLogs';
 import type { Payment, PaymentApplication, PaymentFilter } from '@/api/payments';
 import type { EmptyBoxesResponse, EmptyBoxFilter, EmptyBoxOrder } from '@/api/emptyBoxes';
@@ -127,6 +134,12 @@ export const api = createApi({
       },
       providesTags: ['Payments'],
     }),
+    // GET /payment/customerName?name=: payments of a customer (used by Apply Payment when no
+    // payment was selected). Response not documented: a plain list or one wrapped in { data }.
+    searchPaymentsByCustomer: build.query<unknown[], string>({
+      query: (name) => ({ url: '/payment/customerName', params: { name } }),
+      transformResponse: (response: unknown) => logsFromResponse(response),
+    }),
     // POST /payment/apply with one entry per package. Success reloads the payments table, since
     // the payments' available amounts change.
     applyPayment: build.mutation<unknown, PaymentApplication[]>({
@@ -214,12 +227,26 @@ export const api = createApi({
         params: { PaymentStatus, SearchBy, SearchValue, Start, Length },
       }),
     }),
+    // Package Details: the package's full record (sender / receiver details), found by its box
+    // number with /package/filter (paid or not). The one with the same id, else the first result.
+    getPackageDetails: build.query<Package | null, { id: number; boxno: string }>({
+      query: ({ boxno }) => ({
+        url: '/package/filter',
+        params: { PaymentStatus: '', SearchBy: 'Box Number', SearchValue: boxno, Start: 0, Length: 10 },
+      }),
+      transformResponse: (response: unknown, _meta, { id }) => {
+        const found = packagesFromResponse(response);
+        return found.find((pkg) => Number(pkg.id) === id) ?? found[0] ?? null;
+      },
+    }),
   }),
 });
 
 export const {
   useGetPaymentsQuery,
   useGetPaymentQuery,
+  useLazyGetPaymentQuery,
+  useLazySearchPaymentsByCustomerQuery,
   useGetPaymentLogsQuery,
   useApplyPaymentMutation,
   useGetPickupsQuery,
@@ -238,6 +265,7 @@ export const {
   useGetAllPackagesQuery,
   useGetEmptyBoxesQuery,
   useLazySearchPackagesQuery,
+  useGetPackageDetailsQuery,
 } = api;
 
 /** A short, user-facing message for a failed request. */
@@ -270,3 +298,39 @@ export const selectListedPayment = (state: RootState, id: number): Payment | und
   }
   return found;
 };
+
+/** The row with `id` from the newest loaded page of a `{ data: [...] }` list query (`endpoint`). */
+const selectListedRow = <T extends { id: number }>(state: RootState, endpoint: string, id: number): T | undefined => {
+  let found: T | undefined;
+  let newest = -1;
+  for (const query of Object.values(state.api.queries)) {
+    if (query?.endpointName !== endpoint || query.status !== 'fulfilled') continue;
+    const row = (query.data as { data?: T[] } | undefined)?.data?.find((r) => r.id === id);
+    const time = query.fulfilledTimeStamp ?? 0;
+    if (row && time > newest) {
+      found = row;
+      newest = time;
+    }
+  }
+  return found;
+};
+
+/**
+ * The pickup as shown in the Pickups list, if a loaded list page has it (newest page wins). It has
+ * the names (company, agent, place) that GET /pickup/{id} only sends as ids.
+ */
+export const selectListedPickup = (state: RootState, id: number) => selectListedRow<Pickup>(state, 'getPickups', id);
+
+/**
+ * The order as shown in the Orders list, if a loaded list page has it (newest page wins). There is
+ * no endpoint for one order, so Order Details shows this row.
+ */
+export const selectListedOrder = (state: RootState, id: number) =>
+  selectListedRow<EmptyBoxOrder>(state, 'getEmptyBoxes', id);
+
+/**
+ * The package as shown in the Packages list, if a loaded list page has it (newest page wins).
+ * There is no endpoint for one package, so Package Details shows this row.
+ */
+export const selectListedPackage = (state: RootState, id: number) =>
+  selectListedRow<PackageListItem>(state, 'getAllPackages', id);

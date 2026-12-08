@@ -32,7 +32,7 @@ export function statusTone(status: string): StatusTone {
 const colours = (tone: StatusTone, p: Palette) =>
   ({
     waiting: { bg: p.warningBg, fg: p.warning },
-    progress: { bg: p.tint, fg: p.primary },
+    progress: { bg: p.infoBg, fg: p.primary },
     done: { bg: p.successBg, fg: p.success },
     neutral: { bg: p.background, fg: p.muted },
   })[tone];

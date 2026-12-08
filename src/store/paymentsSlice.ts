@@ -5,7 +5,7 @@ import { logout } from './authSlice';
 type PaymentsState = {
   /**
    * Ids of the payments ticked in the Payments table, in the order they were selected.
-   * Emptied when Payments or Apply Payment is opened from Home. Kept in memory only.
+   * Emptied when a page is opened from Home. Kept in memory only.
    */
   selectedPaymentIds: number[];
   /**

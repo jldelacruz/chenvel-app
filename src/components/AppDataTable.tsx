@@ -65,6 +65,8 @@ type Props<T> = {
   onRetry?: () => void;
   emptyText?: string;
   pagination?: DataTablePagination;
+  /** Leave out the header row (column titles), for lists whose rows explain themselves. */
+  hideHeader?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -87,6 +89,7 @@ export function AppDataTable<T>({
   onRetry,
   emptyText = 'No records found.',
   pagination,
+  hideHeader = false,
   style,
 }: Props<T>) {
   const palette = usePalette();
@@ -158,13 +161,15 @@ export function AppDataTable<T>({
 
   const table = (
     <View style={fixedWidth && [styles.fill, { minWidth }]}>
-      <DataTable.Header style={{ backgroundColor: palette.background, borderBottomColor: palette.border }}>
-        {visible.map((c) => (
-          <DataTable.Title key={c.key} numeric={c.numeric} numberOfLines={c.titleLines} style={colStyle(c)}>
-            {c.title}
-          </DataTable.Title>
-        ))}
-      </DataTable.Header>
+      {!hideHeader && (
+        <DataTable.Header style={{ backgroundColor: palette.background, borderBottomColor: palette.border }}>
+          {visible.map((c) => (
+            <DataTable.Title key={c.key} numeric={c.numeric} numberOfLines={c.titleLines} style={colStyle(c)}>
+              {c.title}
+            </DataTable.Title>
+          ))}
+        </DataTable.Header>
+      )}
       {body}
     </View>
   );

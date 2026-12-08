@@ -23,11 +23,15 @@ export default function AppLayout() {
         <Stack.Screen name="index" options={{ title: 'Home' }} />
         <Stack.Screen name="payments/index" options={{ title: 'Payments' }} />
         <Stack.Screen name="payments/apply" options={{ title: 'Apply Payment' }} />
+        <Stack.Screen name="payments/auto-apply" options={{ title: 'Auto Apply' }} />
         <Stack.Screen name="payments/[id]/index" options={{ title: 'Payment Details' }} />
         <Stack.Screen name="payments/[id]/history" options={{ title: 'Payment History' }} />
         <Stack.Screen name="pickups/index" options={{ title: 'Pickups' }} />
+        <Stack.Screen name="pickups/[id]" options={{ title: 'Pickup Details' }} />
         <Stack.Screen name="packages/index" options={{ title: 'Packages' }} />
+        <Stack.Screen name="packages/[id]" options={{ title: 'Package Details' }} />
         <Stack.Screen name="orders/index" options={{ title: 'Orders' }} />
+        <Stack.Screen name="orders/[id]" options={{ title: 'Order Details' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       </Stack>
     </View>

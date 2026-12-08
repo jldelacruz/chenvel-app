@@ -10,6 +10,7 @@ import { ListCard } from '@/components/ListCard';
 import { Panel } from '@/components/Panel';
 import { Screen } from '@/components/Screen';
 import { StatusBadge } from '@/components/StatusBadge';
+import { useCompactLayout } from '@/hooks/useCompactLayout';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAppSelector } from '@/store';
 import { errorMessage, selectListedPayment, useGetPaymentLogsQuery, useGetPaymentQuery } from '@/store/api';
@@ -46,7 +47,8 @@ export default function PaymentHistoryScreen() {
   const pull = usePullToRefresh(() => Promise.all([packages.refetch(), emptyBoxes.refetch()]));
 
   return (
-    <Screen title="Payment History" subtitle={payor || (validId ? `Payment #${paymentId}` : undefined)} {...pull}>
+    // `wide`: same width as the Payments list on web / landscape.
+    <Screen icon="history" title="Payment History" subtitle={payor || (validId ? `Payment #${paymentId}` : undefined)} wide {...pull}>
       {!validId ? (
         <EmptyState icon="credit-card-off-outline" message="This payment link isn’t valid." />
       ) : (
@@ -151,6 +153,7 @@ function HistorySection({ kind, title, icon, emptyText, rows, hasMore, loading, 
  */
 function LogCard({ log, kind, icon }: { log: PaymentLog; kind: PaymentLogKind; icon: string }) {
   const palette = usePalette();
+  const compact = useCompactLayout();
   const commission = Number(log.commission) || 0;
   const action = typeof log.action === 'string' ? log.action.trim() : '';
 
@@ -158,7 +161,7 @@ function LogCard({ log, kind, icon }: { log: PaymentLog; kind: PaymentLogKind; i
     <ListCard
       icon={icon}
       title={logTitle(log, kind)}
-      subtitle={logReference(log, kind)}
+      subtitle={logReference(log, kind, compact)} // REG / HLF in portrait, REGULAR / HALF otherwise.
       // Package destinations can be long: let them wrap instead of being cut off.
       subtitleLines={kind === 'package' ? 2 : 1}
       // "apply" is the normal case; only call out anything else (e.g. a rollback).

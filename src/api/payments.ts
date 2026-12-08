@@ -142,3 +142,21 @@ export const splitAcrossPayments = (
   }
   return remaining > 0 ? null : entries;
 };
+
+/**
+ * A payment found by GET /payment/customerName?name=. The response isn't documented, so this reads
+ * the likely fields: the payment id (`paymentId`, else `id`) and its available amount, which this
+ * endpoint calls `balance`. Returns null when there is no usable id.
+ */
+export const customerPaymentFrom = (row: unknown): { id: number; available?: number; payor?: string } | null => {
+  if (!row || typeof row !== 'object') return null;
+  const r = row as Record<string, unknown>;
+  const id = Number(r.paymentId ?? r.id);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const available = r.balance;
+  return {
+    id,
+    available: available == null || available === '' ? undefined : Number(available) || 0,
+    payor: typeof r.payor === 'string' ? r.payor : undefined,
+  };
+};

@@ -11,7 +11,7 @@ export default function SettingsScreen() {
   const { isDark, setDark } = useThemeMode();
 
   return (
-    <Screen title="Settings" subtitle="Manage your preferences.">
+    <Screen icon="cog-outline" title="Settings" subtitle="Manage your preferences.">
       <Text variant="labelLarge" style={[styles.section, { color: palette.muted }]}>
         Appearance
       </Text>

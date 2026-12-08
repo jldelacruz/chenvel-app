@@ -1,112 +1,80 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { HelperText, Snackbar, Text, TextInput } from 'react-native-paper';
+import { Button, Snackbar, Text } from 'react-native-paper';
 
-import {
-  packagesFromResponse,
-  toPayItemFromPackage,
-  unpaidPackages,
-  type Package,
-  type ToPayItem,
-} from '@/api/packages';
+import { toPayItemFromPackage, type Package, type ToPayItem } from '@/api/packages';
 import { packageApplications, splitAcrossPayments, type PaymentApplication } from '@/api/payments';
 import { AmountDialog } from '@/components/AmountDialog';
 import { BlockButton } from '@/components/BlockButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { EmptyState } from '@/components/EmptyState';
 import { InfoDialog } from '@/components/InfoDialog';
 import { Panel } from '@/components/Panel';
-import { PrimaryIconButton } from '@/components/PrimaryIconButton';
 import { Screen } from '@/components/Screen';
-import { fieldStyles } from '@/components/TextField';
 import { PackageConfirmDialog } from '@/features/payments/PackageConfirmDialog';
+import { PackageSearchField, usePackageSearch } from '@/features/payments/PackageSearch';
+import { SummaryLine } from '@/features/payments/SummaryLine';
 import { ToPayList, useDeleteButtons } from '@/features/payments/ToPayList';
-import {
-  addToPay,
-  commissionPerPackage,
-  ONE_PACKAGE_ONLY_MESSAGE,
-  PACKAGE_SEARCH,
-  totalPayable,
-} from '@/features/payments/toPay';
+import { addToPay, commissionPerPackage, ONE_PACKAGE_ONLY_MESSAGE, totalPayable } from '@/features/payments/toPay';
 import { useAppDispatch, useAppSelector } from '@/store';
-import { errorMessage, useApplyPaymentMutation, useLazySearchPackagesQuery } from '@/store/api';
+import { errorMessage, useApplyPaymentMutation } from '@/store/api';
 import {
   clearSelectedPayments,
   selectSelectedAvailableTotal,
   selectSelectedPaymentIds,
   selectSelectedPayments,
 } from '@/store/paymentsSlice';
-import { fontFamilies, spacing, usePalette } from '@/theme';
-import { formatMoney } from '@/utils/format';
-import { MIN_PARCEL_NUMBER_LENGTH, parcelNumberKind, parcelNumberLabel } from '@/utils/parcelNumber';
+import { spacing, usePalette } from '@/theme';
 
-/** Result of the last press of +: an error, or which kind of number was entered. */
-type Result = { type: 'error' | 'info'; message: string } | null;
-
+/**
+ * Applies the payment(s) selected on the Payments screen to packages. (Applying without a selected
+ * payment is Auto Apply: see auto-apply.tsx.)
+ */
 export default function ApplyPaymentScreen() {
   const palette = usePalette();
   const dispatch = useAppDispatch();
   const swipeToDelete = !useDeleteButtons();
-  const [number, setNumber] = useState('');
-  const [result, setResult] = useState<Result>(null);
+  const search = usePackageSearch();
   const [items, setItems] = useState<ToPayItem[]>([]);
   // Packages found by the last search, waiting for Yes / No one at a time (first one is shown).
   const [toConfirm, setToConfirm] = useState<Package[]>([]);
   const [notice, setNotice] = useState(''); // Snackbar text; empty = hidden.
   const [info, setInfo] = useState(''); // Info pop-up text; empty = hidden.
   const [errorPopup, setErrorPopup] = useState(''); // Error pop-up text; empty = hidden.
+  const [applied, setApplied] = useState(false); // "Payment applied." pop-up.
   // Applying one payment: "apply the whole amount?" question, then (on No) the amount input.
   const [askWholeAmount, setAskWholeAmount] = useState(false);
   const [askAmount, setAskAmount] = useState(false);
 
-  const [searchPackages, { isFetching: searching }] = useLazySearchPackagesQuery();
   const [applyPayment, { isLoading: applying }] = useApplyPaymentMutation();
   const userName = useAppSelector((state) => state.auth.session?.user.userName ?? '');
   const selectedPaymentIds = useAppSelector(selectSelectedPaymentIds);
   const totalSelected = useAppSelector(selectSelectedAvailableTotal);
   const selectedPayments = useAppSelector(selectSelectedPayments);
 
-  const trimmed = number.trim();
-  const isError = result?.type === 'error';
   const total = totalPayable(items);
-  // Several payments selected on the Payments screen can only go towards ONE package.
-  // One payment (or none): any number of packages.
+  // Several selected payments can only go towards ONE package. One payment: any number of packages.
   const onePackageOnly = selectedPaymentIds.length > 1;
   const limitReached = onePackageOnly && items.length >= 1;
 
-  // + / Enter: work out what kind of number was typed, look up its unpaid packages, then ask
-  // about each one in the pop-up.
+  // + / Enter: look up the number's unpaid packages, then ask about each one in the pop-up.
   const check = async () => {
-    if (!trimmed) return;
+    if (!search.trimmed) return;
     if (limitReached) {
       setInfo(ONE_PACKAGE_ONLY_MESSAGE);
       return;
     }
-    if (trimmed.length < MIN_PARCEL_NUMBER_LENGTH) {
-      setResult({ type: 'error', message: 'Invalid box number or tracking number' });
+    const found = await search.search();
+    if (!found) return;
+    // Only ask about packages that aren't in the list yet.
+    const known = new Set(items.map((i) => i.id));
+    const fresh = found.packages.filter((pkg) => !known.has(toPayItemFromPackage(pkg).id));
+    if (fresh.length === 0) {
+      setNotice(`The package for ${found.searched} is already in the list.`);
       return;
     }
-    const kind = parcelNumberKind(trimmed);
-    setResult({ type: 'info', message: parcelNumberLabel(kind) });
-
-    const { searchBy, what } = PACKAGE_SEARCH[kind];
-    const searched = `${what} ${trimmed}`;
-    try {
-      const found = packagesFromResponse(await searchPackages(unpaidPackages(searchBy, trimmed)).unwrap());
-      if (found.length === 0) {
-        setResult({ type: 'error', message: `No unpaid packages for ${searched}` });
-        return;
-      }
-      // Only ask about packages that aren't in the list yet.
-      const known = new Set(items.map((i) => i.id));
-      const fresh = found.filter((pkg) => !known.has(toPayItemFromPackage(pkg).id));
-      if (fresh.length === 0) {
-        setNotice(`The package for ${searched} is already in the list.`);
-        return;
-      }
-      setToConfirm(onePackageOnly ? fresh.slice(0, 1) : fresh);
-    } catch (error) {
-      setResult({ type: 'error', message: errorMessage(error) });
-    }
+    setToConfirm(onePackageOnly ? fresh.slice(0, 1) : fresh);
   };
 
   // Yes: add the package to the list and clear the text box. No: just close the pop-up.
@@ -121,8 +89,7 @@ export default function ApplyPaymentScreen() {
     }
     const item = toPayItemFromPackage(pkg);
     setItems((prev) => addToPay(prev, item));
-    setNumber('');
-    setResult(null);
+    search.clear();
     setNotice(`Added ${item.fullName}.`);
     setToConfirm(onePackageOnly ? [] : rest);
   };
@@ -141,10 +108,6 @@ export default function ApplyPaymentScreen() {
   // - Several payments (one package): pay the package from the payment with the smallest available
   //   amount first, then the next, until it is paid (see splitAcrossPayments). No commission.
   const apply = () => {
-    if (selectedPaymentIds.length === 0) {
-      setInfo('Select a payment on the Payments screen first.');
-      return;
-    }
     if (total > totalSelected) {
       setErrorPopup('Selected payable exceeds the amount of the selected payment.');
       return;
@@ -189,86 +152,85 @@ export default function ApplyPaymentScreen() {
     void submit(packageApplications(selectedPaymentIds[0], packages, userName, commission));
   };
 
-  /** Sends POST /payment/apply; on success empties the list and the payment selection. */
+  /** Sends POST /payment/apply; on success says so, then goes back to Payments. */
   const submit = async (body: PaymentApplication[]) => {
     try {
       await applyPayment(body).unwrap();
       setItems([]);
-      dispatch(clearSelectedPayments()); // Their available amounts have changed.
-      setNotice('Payment applied.');
+      setApplied(true);
     } catch (error) {
       setErrorPopup(errorMessage(error));
     }
   };
 
+  // After "Payment applied.": the selected payments' amounts have changed, so unselect them and go
+  // back to the (refreshed) Payments list.
+  const finish = () => {
+    setApplied(false);
+    dispatch(clearSelectedPayments());
+    backToPayments();
+  };
+
   const muted = { color: palette.muted };
+  const noPayment = selectedPaymentIds.length === 0 && !applied;
 
   return (
     <View style={styles.fill}>
       <Screen
         title="Apply Payment"
-        subtitle="Input box number, tracking number or phone number to apply a payment."
+        icon="cash-check"
+        wide // Same width as the Payments list on web / landscape.
+        subtitle={
+          selectedPaymentIds.length > 1
+            ? `Apply the ${selectedPaymentIds.length} selected payments to a package.`
+            : 'Input box number, tracking number or phone number to apply the selected payment.'
+        }
         footer={
-          <BlockButton onPress={apply} loading={applying} disabled={items.length === 0} icon="check">
-            Apply Payment
-          </BlockButton>
+          noPayment ? undefined : (
+            <BlockButton onPress={apply} loading={applying} disabled={items.length === 0} icon="check">
+              Apply Payment
+            </BlockButton>
+          )
         }
       >
-        <View>
-          <View style={styles.formRow}>
-            <TextInput
-              style={[styles.input, { backgroundColor: palette.surface }]}
-              contentStyle={fieldStyles.content}
-              mode="outlined"
-              outlineColor={palette.border}
-              label="Box, tracking or phone number *"
-              left={<TextInput.Icon icon="package-variant-closed" color={palette.muted} size={20} />}
-              value={number}
-              onChangeText={(text) => {
-                setNumber(text);
-                if (result) setResult(null); // The message describes the old text; hide it while typing.
-              }}
-              onSubmitEditing={check}
-              returnKeyType="done"
-              autoCapitalize="characters"
-              autoCorrect={false}
-              error={isError}
-            />
-            <PrimaryIconButton icon="plus" accessibilityLabel="Add" disabled={!trimmed} loading={searching} onPress={check} />
-          </View>
-          <HelperText
-            type={isError ? 'error' : 'info'}
-            visible={!!result}
-            style={!isError && { color: palette.primary, fontFamily: fontFamilies.medium }}
-          >
-            {result?.message}
-          </HelperText>
-        </View>
+        {noPayment ? (
+          // Opened without a selection (e.g. the page was reloaded): nothing to apply.
+          <Panel style={styles.noPayment}>
+            <EmptyState icon="credit-card-off-outline" message="No payment selected. Select a payment on the Payments screen." />
+            <Button mode="contained" icon="arrow-left" onPress={backToPayments}>
+              Go to Payments
+            </Button>
+          </Panel>
+        ) : (
+          <>
+            <PackageSearchField search={search} onSubmit={check} />
 
-        <View style={styles.section}>
-          <Text variant="titleMedium" accessibilityRole="header" style={{ color: palette.ink }}>
-            To Pay
-          </Text>
-          {items.length > 0 && swipeToDelete && (
-            <Text variant="bodySmall" style={muted}>
-              Swipe left on a row to delete it
-            </Text>
-          )}
-          {onePackageOnly && (
-            <Text variant="bodySmall" style={muted}>
-              {selectedPaymentIds.length} payments selected: only one package can be added.
-            </Text>
-          )}
-          <ToPayList items={items} onRemove={remove} />
-        </View>
+            <View style={styles.section}>
+              <Text variant="titleMedium" accessibilityRole="header" style={{ color: palette.ink }}>
+                To Pay
+              </Text>
+              {items.length > 0 && swipeToDelete && (
+                <Text variant="bodySmall" style={muted}>
+                  Swipe left on a row to delete it
+                </Text>
+              )}
+              {onePackageOnly && (
+                <Text variant="bodySmall" style={muted}>
+                  {selectedPaymentIds.length} payments selected: only one package can be added.
+                </Text>
+              )}
+              <ToPayList items={items} onRemove={remove} />
+            </View>
 
-        {/* What the list costs, and what is left of the selected payments after paying it
-            (negative when the list costs more than the payments cover). */}
-        <Panel style={styles.summary}>
-          <SummaryLine label="Total Payable" amount={total} color={palette.ink} />
-          <View style={[styles.summaryDivider, { backgroundColor: palette.border }]} />
-          <SummaryLine label="Available Amount" amount={totalSelected - total} color={palette.error} />
-        </Panel>
+            {/* What the list costs, and what is left of the selected payments after paying it
+                (negative when the list costs more than the payments cover). */}
+            <Panel style={styles.summary}>
+              <SummaryLine label="Total Payable" amount={total} color={palette.ink} />
+              <View style={[styles.summaryDivider, { backgroundColor: palette.border }]} />
+              <SummaryLine label="Available Amount" amount={totalSelected - total} color={palette.error} />
+            </Panel>
+          </>
+        )}
       </Screen>
 
       <ConfirmDialog
@@ -289,6 +251,7 @@ export default function ApplyPaymentScreen() {
         onConfirm={applyAmount}
         onCancel={() => setAskAmount(false)}
       />
+      <InfoDialog message={applied ? 'Payment applied.' : ''} onDismiss={finish} />
       <InfoDialog message={info} onDismiss={() => setInfo('')} />
       <InfoDialog message={errorPopup} onDismiss={() => setErrorPopup('')} tone="error" />
       <PackageConfirmDialog pkg={toConfirm[0] ?? null} onYes={confirmYes} onNo={confirmNo} />
@@ -299,28 +262,13 @@ export default function ApplyPaymentScreen() {
   );
 }
 
+/** Back to the Payments list (it is underneath when this screen was opened from it). */
+const backToPayments = () => (router.canGoBack() ? router.back() : router.replace('/payments'));
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  formRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  input: { flex: 1 },
   section: { gap: spacing.compactCard, marginTop: 10 },
   summary: { paddingHorizontal: 16 },
-  summaryLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 12 },
   summaryDivider: { height: 1 },
-  summaryAmount: { fontVariant: ['tabular-nums'] },
+  noPayment: { alignItems: 'center', paddingBottom: 20 },
 });
-
-/** "Label ........ ¥1,234" line of the summary card. Screen readers announce changes. */
-function SummaryLine({ label, amount, color }: { label: string; amount: number; color: string }) {
-  const palette = usePalette();
-  return (
-    <View style={styles.summaryLine} accessibilityLiveRegion="polite">
-      <Text variant="bodyLarge" style={{ color: palette.muted }}>
-        {label}
-      </Text>
-      <Text variant="titleMedium" style={[styles.summaryAmount, { color }]}>
-        {formatMoney(amount)}
-      </Text>
-    </View>
-  );
-}

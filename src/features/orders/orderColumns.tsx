@@ -1,33 +1,34 @@
-import { Text } from 'react-native-paper';
-
-import type { EmptyBoxOrder } from '@/api/emptyBoxes';
+import { orderNumber, type EmptyBoxOrder } from '@/api/emptyBoxes';
 import type { DataTableColumn } from '@/components/AppDataTable';
-import { join } from '@/utils/format';
+import { chevronColumn } from '@/components/ChevronColumn';
+import { boxCountsLine, DateStatusCell, TitleCell, topAlignedColumn } from '@/components/StackedCells';
 
-/** Columns for the empty-box orders table (fields of EmptyBoxModel). */
-export const orderColumns: DataTableColumn<EmptyBoxOrder>[] = [
-  { key: 'id', title: 'ID', width: 90, value: (r) => r.id },
-  { key: 'trackingNo', title: 'Tracking #', width: 130, value: (r) => r.trackingNo },
-  { key: 'postingDate', title: 'Posting Date', width: 130, value: (r) => r.postingDate },
-  { key: 'deliveryDate', title: 'Delivery Date', width: 130, value: (r) => r.deliveryDate },
-  { key: 'totalOrder', title: 'Regular / Half', width: 130, value: (r) => r.totalOrder },
+/**
+ * Columns that fill the width (no sideways scrolling), laid out like Pickups:
+ *   Order:     order number, with the client's name and box counts under it
+ *              (REG / HLF when `short`, i.e. phones / portrait; REGULAR / HALF otherwise)
+ *   Delivery:  delivery date, with the status under it when the server sends one (right-aligned)
+ *   >          chevron button that opens the order's details (`onOpen`)
+ */
+export const orderColumns = (
+  onOpen: (order: EmptyBoxOrder) => void,
+  short: boolean,
+): DataTableColumn<EmptyBoxOrder>[] => [
   {
-    key: 'details',
-    title: 'Client Details',
-    width: 400,
-    // Name / phone / address, postal — wraps to two lines instead of being cut off.
+    key: 'order',
+    title: 'Order',
+    flex: 3,
+    style: { paddingRight: 12 }, // Keeps long names off the date column.
     render: (r) => (
-      <Text variant="bodyMedium" numberOfLines={2}>
-        {join(
-          ' / ',
-          r.name,
-          r.phone,
-          join(', ', join(' ', r.prefecture, r.city, r.town, r.streetAddress, r.apartment), r.postalCode),
-        )}
-      </Text>
+      <TitleCell title={orderNumber(r)} lines={[{ text: r.name ?? '' }, boxCountsLine(r.regQty, r.halfQty, short)]} />
     ),
   },
-  { key: 'schedule', title: 'Schedule', width: 170, value: (r) => join(' - ', r.timeFrom, r.timeTo) },
-  { key: 'company', title: 'Company', width: 180, value: (r) => r.company },
-  { key: 'agent', title: 'Agent', width: 180, value: (r) => r.agent },
+  {
+    key: 'delivery',
+    title: 'Delivery',
+    flex: 2,
+    style: topAlignedColumn,
+    render: (r) => <DateStatusCell date={r.deliveryDate} status={r.status} />,
+  },
+  chevronColumn(onOpen, (r) => `View details of order ${orderNumber(r)}`),
 ];

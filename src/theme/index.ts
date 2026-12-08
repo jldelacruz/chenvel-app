@@ -18,6 +18,8 @@ export type Palette = {
   primaryDark: string;
   /** Icon tiles, selected rows, info badges. */
   tint: string;
+  /** "In progress" badges: a step stronger than tint, so they still show on tinted rows. */
+  infoBg: string;
   background: string;
   surface: string;
   ink: string;
@@ -38,7 +40,8 @@ export const lightPalette: Palette = {
   primaryLight: '#3B82F6',
   primaryDark: '#143FA6',
   tint: '#EAF1FF',
-  background: '#F7F9FC',
+  infoBg: '#D6E4FF',
+  background: '#FBFCFE',
   surface: '#FFFFFF',
   ink: '#0F172A',
   muted: '#64748B',
@@ -59,6 +62,7 @@ export const darkPalette: Palette = {
   primaryLight: '#60A5FA',
   primaryDark: '#1A56DB',
   tint: '#16233D',
+  infoBg: '#1E3A66',
   background: '#0B1220',
   surface: '#111A2B',
   ink: '#E2E8F0',

@@ -6,6 +6,7 @@ import { ActivityIndicator, Button, Text } from 'react-native-paper';
 
 import type { Payment } from '@/api/payments';
 import { BlockButton } from '@/components/BlockButton';
+import { detailBadgeStyle, DetailRows, type DetailRow } from '@/components/DetailRows';
 import { EmptyState } from '@/components/EmptyState';
 import { Panel } from '@/components/Panel';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
@@ -13,7 +14,7 @@ import { Screen } from '@/components/Screen';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useAppSelector } from '@/store';
 import { errorMessage, selectListedPayment, useGetPaymentQuery } from '@/store/api';
-import { fontFamilies, usePalette } from '@/theme';
+import { usePalette } from '@/theme';
 import { formatDate, formatMoney } from '@/utils/format';
 
 /** Payment details, opened from the chevron on a Payments row (/payments/123). */
@@ -54,6 +55,8 @@ export default function PaymentDetailsScreen() {
   return (
     <Screen
       title="Payment Details"
+      icon="receipt-text-outline"
+      wide // Same width as the Payments list on web / landscape.
       subtitle={payment?.payor || (validId ? `Payment #${paymentId}` : undefined)}
       {...pull}
       footer={
@@ -77,9 +80,9 @@ function PaymentDetails({ payment }: { payment: Payment }) {
   const palette = usePalette();
 
   // Label / value pairs; empty values are left out.
-  const rows: [string, ReactNode][] = [
+  const rows: DetailRow[] = [
     ['Payment Date', formatDate(payment.paymentDate)],
-    ['Status', payment.status ? <StatusBadge status={payment.status} style={styles.badge} /> : null],
+    ['Status', payment.status ? <StatusBadge status={payment.status} style={detailBadgeStyle} /> : null],
     ['Reference #', payment.referenceNo],
     ['Serial #', payment.serialNo],
     ['Method', payment.method],
@@ -91,7 +94,6 @@ function PaymentDetails({ payment }: { payment: Payment }) {
     ['Created By', payment.createdBy],
     ['Date Created', formatDate(payment.dateCreated)],
   ];
-  const shown = rows.filter(([, value]) => value !== null && value !== undefined && value !== '');
 
   return (
     <>
@@ -102,27 +104,7 @@ function PaymentDetails({ payment }: { payment: Payment }) {
         <Amount label="Available" value={payment.excess} color={palette.error} />
       </Panel>
 
-      <Panel>
-        {shown.map(([label, value], i) => (
-          <View
-            key={label}
-            style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: palette.border }]}
-          >
-            <Text variant="bodyMedium" style={[styles.label, { color: palette.muted }]}>
-              {label}
-            </Text>
-            <View style={styles.value}>
-              {typeof value === 'string' || typeof value === 'number' ? (
-                <Text variant="bodyMedium" style={[styles.valueText, { color: palette.ink }]} selectable>
-                  {value}
-                </Text>
-              ) : (
-                value
-              )}
-            </View>
-          </View>
-        ))}
-      </Panel>
+      <DetailRows rows={rows} />
     </>
   );
 }
@@ -147,9 +129,4 @@ const styles = StyleSheet.create({
   amount: { flex: 1, padding: 16, gap: 4 },
   amountValue: { fontVariant: ['tabular-nums'] },
   divider: { width: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 12 },
-  label: { width: 110 },
-  value: { flex: 1, alignItems: 'flex-end' },
-  badge: { alignSelf: 'flex-end' }, // Right-aligned like the other values.
-  valueText: { fontFamily: fontFamilies.medium, textAlign: 'right' },
 });

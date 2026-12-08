@@ -1,17 +1,23 @@
-import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 
+import { orderNumber, type EmptyBoxOrder } from '@/api/emptyBoxes';
 import { AppDataTable } from '@/components/AppDataTable';
-import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { Screen } from '@/components/Screen';
 import { orderColumns } from '@/features/orders/orderColumns';
+import { useCompactLayout } from '@/hooks/useCompactLayout';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { errorMessage, useGetEmptyBoxesQuery } from '@/store/api';
+import { join } from '@/utils/format';
 
-const ROWS_PER_PAGE_OPTIONS = [10, 25, 50]; // The first option is the default.
+const ROWS_PER_PAGE_OPTIONS = [5, 10, 25, 50]; // The first option is the default.
 
 export default function OrdersScreen() {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(ROWS_PER_PAGE_OPTIONS[0]);
+  // Phones / portrait: REG / HLF. Landscape and wide windows: REGULAR / HALF.
+  const compact = useCompactLayout();
+  const columns = useMemo(() => orderColumns(openOrder, compact), [compact]);
 
   // Paging happens on the server; each page is cached (see src/store/api.ts).
   const { currentData, data, error, isFetching, refetch } = useGetEmptyBoxesQuery({
@@ -24,12 +30,14 @@ export default function OrdersScreen() {
   const shown = currentData ?? (isFetching ? data : undefined);
 
   return (
-    <Screen title="Orders" subtitle="Empty box orders." fullWidth {...pull}>
+    <Screen icon="cart-outline" title="Orders" subtitle="Empty box orders." wide {...pull}>
       <AppDataTable
-        style={styles.table}
-        columns={orderColumns}
+        columns={columns}
+        hideHeader // Each row's lines (order # / name / boxes, date / status) need no titles.
         rows={shown?.data ?? []}
         keyExtractor={(r) => r.id}
+        onRowPress={openOrder} // Same as the chevron: Order Details.
+        rowAccessibilityLabel={(r) => `${join(', ', orderNumber(r), r.name, r.status)}. View order`}
         loading={isFetching && !shown}
         stale={!currentData && isFetching && !!data}
         error={error && !isFetching ? errorMessage(error) : null}
@@ -51,7 +59,6 @@ export default function OrdersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  // Nearly full width: a small gap at the sides, smaller than the page padding.
-  table: { marginHorizontal: 8 },
-});
+/** Opens Order Details (/orders/123). */
+const openOrder = (order: EmptyBoxOrder) =>
+  router.push({ pathname: '/orders/[id]', params: { id: String(order.id) } });

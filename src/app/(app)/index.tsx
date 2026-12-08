@@ -10,6 +10,8 @@ export default function HomeScreen() {
   return (
     <Screen
       back={false}
+      icon="home-outline"
+      wide // Same width as the Payments list on web / landscape.
       headerRight={<UserMenu />} // Settings and Log out.
       title={greeting(new Date().getHours())}
       subtitle={name ? `${name}, what would you like to do today?` : 'What would you like to do today?'}

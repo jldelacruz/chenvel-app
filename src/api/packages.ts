@@ -27,6 +27,8 @@ export type Package = {
   id?: number | string;
   trackNo?: string;
   senderFullName: string;
+  /** The sender's name as their payments are filed under (Auto Apply looks payments up by it). */
+  senderFullName2?: string;
   receiverFullName?: string;
   equivalent?: string | number; // Package size.
   receiverAddress?: string;
@@ -90,6 +92,21 @@ export type PackageListItem = {
   equivalent: string;
   destination: string;
   status: string;
+  /** When the package was created (read if the server sends it). */
+  dateCreated?: string | null;
 };
 
 export type PackagesResponse = { data: PackageListItem[]; total: number };
+
+/**
+ * The first of `fields` that has a value in `record`, as text ('' when none). For package fields
+ * whose exact names aren't known yet (e.g. phone numbers), so several likely names can be tried.
+ */
+export const packageText = (record: object | null | undefined, fields: string[]): string => {
+  if (!record) return '';
+  for (const field of fields) {
+    const value = (record as Record<string, unknown>)[field];
+    if ((typeof value === 'string' && value.trim()) || typeof value === 'number') return String(value).trim();
+  }
+  return '';
+};

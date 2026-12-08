@@ -1,37 +1,28 @@
-import { Text } from 'react-native-paper';
-
 import type { Pickup } from '@/api/pickups';
 import type { DataTableColumn } from '@/components/AppDataTable';
-import { StatusBadge } from '@/components/StatusBadge';
-import { join } from '@/utils/format';
+import { chevronColumn } from '@/components/ChevronColumn';
+import { boxCountsLine, DateStatusCell, TitleCell, topAlignedColumn } from '@/components/StackedCells';
 
-/** Same columns and widths as the web app's pickups table (tableConfig.pickups). */
-export const pickupColumns: DataTableColumn<Pickup>[] = [
-  { key: 'id', title: 'ID', width: 90, value: (r) => r.id },
-  { key: 'trackingNo', title: 'Tracking #', width: 130, value: (r) => r.trackingNo },
-  { key: 'forwarder', title: 'Forwarder', width: 130, value: (r) => r.forwarder },
-  { key: 'datePickup', title: 'Date Pick-Up', width: 130, value: (r) => r.datePickup },
-  { key: 'pickupTotal', title: 'Regular / Half / Pasabay', width: 200, value: (r) => r.pickupTotal },
+/**
+ * Columns that fill the width (no sideways scrolling):
+ *   Pickup:   tracking number, with the client's full name and box counts under it
+ *             (REG / HLF when `short`, i.e. phones / portrait; REGULAR / HALF otherwise)
+ *   Pick-Up:  pickup date, with the status under it (right-aligned)
+ *   >         chevron button that opens the pickup's details (`onOpen`)
+ */
+export const pickupColumns = (onOpen: (pickup: Pickup) => void, short: boolean): DataTableColumn<Pickup>[] => [
   {
-    key: 'details',
-    title: 'Client Details',
-    width: 400,
-    // Name / phone / address, postal — wraps to two lines instead of being cut off.
+    key: 'pickup',
+    title: 'Pickup',
+    flex: 3,
+    style: { paddingRight: 12 }, // Keeps long names off the date column.
     render: (r) => (
-      <Text variant="bodyMedium" numberOfLines={2}>
-        {join(
-          ' / ',
-          r.pickUpFullName,
-          r.pickupPhone,
-          join(', ', join(' ', r.prefecture, r.city, r.town, r.pickupAddress), r.pickupPostal),
-        )}
-      </Text>
+      <TitleCell
+        title={r.trackingNo}
+        lines={[{ text: r.pickUpFullName ?? '' }, boxCountsLine(r.pickupBoxRegQty, r.pickupBoxHalfQty, short)]}
+      />
     ),
   },
-  { key: 'japanese', title: 'Japanese Memo', width: 180, value: (r) => r.japanese },
-  { key: 'schedule', title: 'Schedule', width: 170, value: (r) => join(' - ', r.timeFrom, r.timeTo) },
-  { key: 'company', title: 'Company', width: 180, value: (r) => r.company },
-  { key: 'agent', title: 'Agent', width: 180, value: (r) => r.agent },
-  { key: 'status', title: 'Status', width: 130, render: (r) => <StatusBadge status={r.status ?? ''} /> },
-  { key: 'createdBy', title: 'Created By', width: 130, value: (r) => r.createdBy },
+  { key: 'schedule', title: 'Pick-Up', flex: 2, style: topAlignedColumn, render: (r) => <DateStatusCell date={r.datePickup} status={r.status} /> },
+  chevronColumn(onOpen, (r) => `View details of pickup ${r.trackingNo ?? ''}`.trim()),
 ];

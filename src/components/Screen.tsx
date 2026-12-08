@@ -25,6 +25,8 @@ type Props = {
   /** Page title; leave out for a page without one. */
   title?: string;
   subtitle?: string;
+  /** Icon in a light blue tile before the title (MaterialCommunityIcons name). */
+  icon?: string;
   /** Back button above the title. Default on; Home turns it off. */
   back?: boolean;
   /** Content up to 1040 wide instead of 480 (pages with tables). */
@@ -52,6 +54,7 @@ type Props = {
 export function Screen({
   title,
   subtitle,
+  icon,
   back = true,
   wide = false,
   fullWidth = false,
@@ -102,7 +105,7 @@ export function Screen({
                 {headerRight}
               </View>
             )}
-            {title ? <PageHeader title={title} subtitle={subtitle} /> : null}
+            {title ? <PageHeader title={title} subtitle={subtitle} icon={icon} /> : null}
           </View>
         )}
         {children}
