@@ -1,6 +1,88 @@
-/** Filter for GET /emptybox/getAll (EmptyBoxFilterDto). The server adds the user's role and agent from the token. */
-// TODO: add the filter fields (search, dates, ...) once EmptyBoxFilterDto's fields are known.
+/**
+ * What GET /emptybox/getAll gets as URL query parameters (EmptyBoxFilterDto): only the filters
+ * that are set. The server adds the user's role and agent from the token.
+ */
 export type EmptyBoxFilter = Record<string, string | number>;
+
+/**
+ * The orders list's filter, as edited in the filter pop-up: the same fields as the web app's
+ * "Filter Orders". '' / 0 means "not set". Dates are 'YYYY-MM-DD'.
+ */
+export type OrderFilter = {
+  postingDate: string;
+  postingDateEnd: string;
+  deliveryDate: string;
+  companyId: number;
+  agentId: number;
+  prefecture: number;
+  searchBy: string;
+  searchValue: string;
+  status: string;
+  paymentStatus: string;
+  cod: string;
+  isEcollect: string;
+};
+
+export const defaultOrderFilter: OrderFilter = {
+  postingDate: '',
+  postingDateEnd: '',
+  deliveryDate: '',
+  companyId: 0,
+  agentId: 0,
+  prefecture: 0,
+  searchBy: '',
+  searchValue: '',
+  status: '',
+  paymentStatus: '',
+  cod: '',
+  isEcollect: '',
+};
+
+const orderFilterKeys = Object.keys(defaultOrderFilter) as (keyof OrderFilter)[];
+
+/**
+ * The query parameters for a filter: only the fields that are set, so the unfiltered list is
+ * requested exactly as before. "Search By" is only sent together with a search value.
+ */
+export const toEmptyBoxFilter = (filter: OrderFilter): EmptyBoxFilter => {
+  const params: EmptyBoxFilter = {};
+  const searching = !!filter.searchValue.trim() && !!filter.searchBy;
+  for (const key of orderFilterKeys) {
+    if (key === 'searchBy' || key === 'searchValue') {
+      if (searching) params[key] = filter[key].trim();
+    } else if (filter[key] !== defaultOrderFilter[key]) {
+      params[key] = filter[key];
+    }
+  }
+  return params;
+};
+
+/** How many filters are set (search by + search value count as one). */
+export const countOrderFilters = (filter: OrderFilter): number => {
+  const { searchBy, searchValue, ...rest } = toEmptyBoxFilter(filter);
+  return Object.keys(rest).length + (searchBy && searchValue ? 1 : 0);
+};
+
+/** "Search By" choices of the order filter (same as the web app's ORDER_FILTER_CATEGORY). */
+export const ORDER_SEARCH_BY = [
+  { value: 'Tracking Number', label: 'Dempio #' },
+  { value: 'Client Name', label: 'Client Name' },
+  { value: 'Phone', label: 'Client Phone' },
+  { value: 'Memo', label: 'Memo' },
+  { value: 'Postal', label: 'Postal Code' },
+  { value: 'Operator', label: 'Operator' },
+  { value: 'Created By', label: 'Created By' },
+  { value: 'Order Number', label: 'Order Code' },
+];
+
+/** "COD?" and "With Ecollect?" choices of the order filter (same as the web app's ORDER_IS_COD). */
+export const ORDER_YES_NO = [
+  { value: 'YES', label: 'YES' },
+  { value: 'NO', label: 'NO' },
+];
+
+/** Payment statuses of the order filter (same as the web app's PAID_UNPAID). */
+export const ORDER_PAYMENT_STATUSES = ['UNPAID', 'PAID'];
 
 /** One empty-box order from GET /emptybox/getAll (EmptyBoxModel; `id` comes from BaseModel). */
 export type EmptyBoxOrder = {

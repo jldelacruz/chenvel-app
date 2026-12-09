@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 
-import { defaultPickupFilter } from '@/api/pickups';
+import { countPickupFilters, defaultPickupFilter } from '@/api/pickups';
 import { AppDataTable } from '@/components/AppDataTable';
 import { BlockButton } from '@/components/BlockButton';
+import { HeaderIconButton } from '@/components/HeaderIconButton';
 import { Screen } from '@/components/Screen';
 import { useCompactLayout } from '@/hooks/useCompactLayout';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { pickupColumns } from '@/features/pickups/pickupColumns';
+import { PickupFilterDialog } from '@/features/pickups/PickupFilterDialog';
 import { errorMessage, useGetPickupsQuery } from '@/store/api';
 import { usePalette } from '@/theme';
 import { join } from '@/utils/format';
@@ -18,6 +20,10 @@ export default function PickupsScreen() {
   const palette = usePalette();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(ROWS_PER_PAGE_OPTIONS[0]);
+  // Set in the filter pop-up (the button at the top right); filtering happens on the server.
+  const [filter, setFilter] = useState(defaultPickupFilter);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterCount = countPickupFilters(filter);
   // The chevron at the end of each row opens the pickup's details; tapping the row opens the
   // edit form (/pickups/123/edit).
   // Phones / portrait: REG / HLF. Landscape and wide windows: REGULAR / HALF.
@@ -30,7 +36,7 @@ export default function PickupsScreen() {
 
   // Paging happens on the server; each page is cached (see src/store/api.ts).
   const { currentData, data, error, isFetching, refetch } = useGetPickupsQuery({
-    filter: defaultPickupFilter,
+    filter,
     start: page * rowsPerPage,
     length: rowsPerPage,
   });
@@ -39,45 +45,67 @@ export default function PickupsScreen() {
   const shown = currentData ?? (isFetching ? data : undefined);
 
   return (
-    <Screen
-      title="Pickups"
-      icon="truck-outline"
-      subtitle="Packages scheduled for pickup."
-      wide
-      {...pull}
-      footer={
-        // Opens the form for a new pickup.
-        <BlockButton icon="calendar-plus" iconPosition="left" onPress={() => router.push('/pickups/new')}>
-          Schedule a Pickup
-        </BlockButton>
-      }
-    >
-      <AppDataTable
-        columns={columns}
-        hideHeader // Each row's two lines (tracking # / name, date / status) need no titles.
-        rows={shown?.data ?? []}
-        keyExtractor={(r) => r.id}
-        onRowPress={(r) => router.push({ pathname: '/pickups/[id]/edit', params: { id: String(r.id) } })}
-        rowAccessibilityLabel={(r) => `${join(', ', r.pickUpFullName, r.trackingNo, r.status)}. Edit pickup`}
-        // Rows that were already reminded get the light blue tint (the web app also marks them blue).
-        rowStyle={(r) => (r.reminded ? { backgroundColor: palette.tint } : undefined)}
-        loading={isFetching && !shown}
-        stale={!currentData && isFetching && !!data}
-        error={error && !isFetching ? errorMessage(error) : null}
-        onRetry={refetch}
-        emptyText="No pickups found."
-        pagination={{
-          page,
-          onPageChange: setPage,
-          rowsPerPage,
-          rowsPerPageOptions: ROWS_PER_PAGE_OPTIONS,
-          onRowsPerPageChange: (n) => {
-            setRowsPerPage(n);
-            setPage(0);
-          },
-          total: shown?.total ?? 0,
+    <>
+      <Screen
+        title="Pickups"
+        icon="truck-outline"
+        subtitle="Packages scheduled for pickup."
+        wide
+        headerRight={
+          // Opens the filter pop-up; the badge counts the filters that are set.
+          <HeaderIconButton
+            icon="filter-variant"
+            accessibilityLabel={filterCount ? `Filter pickups, ${filterCount} set` : 'Filter pickups'}
+            onPress={() => setFilterOpen(true)}
+            badge={filterCount}
+          />
+        }
+        {...pull}
+        footer={
+          // Opens the form for a new pickup.
+          <BlockButton icon="calendar-plus" iconPosition="left" onPress={() => router.push('/pickups/new')}>
+            Schedule a Pickup
+          </BlockButton>
+        }
+      >
+        <AppDataTable
+          columns={columns}
+          hideHeader // Each row's two lines (tracking # / name, date / status) need no titles.
+          rows={shown?.data ?? []}
+          keyExtractor={(r) => r.id}
+          onRowPress={(r) => router.push({ pathname: '/pickups/[id]/edit', params: { id: String(r.id) } })}
+          rowAccessibilityLabel={(r) => `${join(', ', r.pickUpFullName, r.trackingNo, r.status)}. Edit pickup`}
+          // Rows that were already reminded get the light blue tint (the web app also marks them blue).
+          rowStyle={(r) => (r.reminded ? { backgroundColor: palette.tint } : undefined)}
+          loading={isFetching && !shown}
+          stale={!currentData && isFetching && !!data}
+          error={error && !isFetching ? errorMessage(error) : null}
+          onRetry={refetch}
+          emptyText={filterCount ? 'No pickups match the filter.' : 'No pickups found.'}
+          pagination={{
+            page,
+            onPageChange: setPage,
+            rowsPerPage,
+            rowsPerPageOptions: ROWS_PER_PAGE_OPTIONS,
+            onRowsPerPageChange: (n) => {
+              setRowsPerPage(n);
+              setPage(0);
+            },
+            total: shown?.total ?? 0,
+          }}
+        />
+      </Screen>
+
+      <PickupFilterDialog
+        visible={filterOpen}
+        filter={filter}
+        onApply={(next) => {
+          setFilter(next);
+          setPage(0); // The filtered list starts at its first page.
+          setFilterOpen(false);
         }}
+        onDismiss={() => setFilterOpen(false)}
       />
-    </Screen>
+    </>
   );
 }

@@ -80,9 +80,112 @@ export const toPayItemFromPackage = (pkg: Package): ToPayItem => ({
   amount: Number(pkg.payable) || 0,
 });
 
-/** Filter for GET /package/getAll (PackageFilterDto). The server adds the user's role and agent from the token. */
-// TODO: add the filter fields (search, status, ...) once PackageFilterDto's fields are known.
+/**
+ * What GET /package/getAll gets as URL query parameters (PackageFilterDto): only the filters that
+ * are set. The server adds the user's role and agent from the token.
+ */
 export type PackageListFilter = Record<string, string | number>;
+
+/**
+ * The packages list's filter, as edited in the filter pop-up: the same fields as the web app's
+ * "Filter Packages". '' / 0 / false means "not set". Dates are 'YYYY-MM-DD'.
+ * TODO: not yet on the app: Status (PACKAGE_STATUS), ETA Range and Trucking Company.
+ */
+export type PackagesFilter = {
+  isDeleted: boolean;
+  isHold: boolean;
+  pLDate: string;
+  arrivalDate: string;
+  /** Island group of the Philippines (PACKAGE_ISLANDS). */
+  island: number;
+  /** Country the package comes from; its prefectures are the choices of `senderState`. */
+  origin: number;
+  senderState: number;
+  forwarder: number;
+  companyId: number;
+  agentId: number;
+  /** Province of the Philippines. */
+  statePH: number;
+  searchBy: string;
+  searchValue: string;
+  paymentStatus: string;
+  /** "Fragile?" on the form. */
+  isCommercial: string;
+  equivalent: string;
+  approved: string;
+};
+
+export const defaultPackagesFilter: PackagesFilter = {
+  isDeleted: false,
+  isHold: false,
+  pLDate: '',
+  arrivalDate: '',
+  island: 0,
+  origin: 0,
+  senderState: 0,
+  forwarder: 0,
+  companyId: 0,
+  agentId: 0,
+  statePH: 0,
+  searchBy: '',
+  searchValue: '',
+  paymentStatus: '',
+  isCommercial: '',
+  equivalent: '',
+  approved: '',
+};
+
+const packagesFilterKeys = Object.keys(defaultPackagesFilter) as (keyof PackagesFilter)[];
+
+/**
+ * The query parameters for a filter: only the fields that are set, so the unfiltered list is
+ * requested exactly as before. "Search By" is only sent together with a search value.
+ */
+export const toPackageListFilter = (filter: PackagesFilter): PackageListFilter => {
+  const params: PackageListFilter = {};
+  const searching = !!filter.searchValue.trim() && !!filter.searchBy;
+  for (const key of packagesFilterKeys) {
+    const value = filter[key];
+    if (key === 'searchBy' || key === 'searchValue') {
+      if (searching) params[key] = String(value).trim();
+    } else if (value !== defaultPackagesFilter[key]) {
+      params[key] = typeof value === 'boolean' ? String(value) : value;
+    }
+  }
+  return params;
+};
+
+/** How many filters are set (search by + search value count as one). */
+export const countPackagesFilters = (filter: PackagesFilter): number => {
+  const { searchBy, searchValue, ...rest } = toPackageListFilter(filter);
+  return Object.keys(rest).length + (searchBy && searchValue ? 1 : 0);
+};
+
+// Choices of the packages filter. TODO: all assumed, except where noted; check them against the
+// web app's api/constants/lists.
+
+/** PACKAGE_FILTER_CATEGORY: the three /package/filter is known to accept. */
+export const PACKAGE_SEARCH_BY: PackageSearchBy[] = ['Box Number', 'Tracking Number', 'Sender Phone'];
+/** Island groups (same as the web app's ISLAND). */
+export const PACKAGE_ISLANDS = [
+  { value: 1, label: 'NCR' },
+  { value: 2, label: 'LUZON' },
+  { value: 3, label: 'VISAYAS' },
+  { value: 4, label: 'MINDANAO' },
+];
+/** country: only Japan's id is known (JAPAN_COUNTRY_ID). */
+export const PACKAGE_ORIGINS = [{ value: 116, label: 'JAPAN' }];
+/** REPORT_STATUS. "PAID" is only the label: the server knows it as "WITH REPORT". */
+export const PACKAGE_PAYMENT_STATUSES = [
+  { value: 'UNPAID', label: 'UNPAID' },
+  { value: 'WITH REPORT', label: 'PAID' },
+];
+/** YES_NO ("Fragile?"). */
+export const PACKAGE_YES_NO = ['YES', 'NO'];
+/** YES_NO_SMALL ("Approved?"). */
+export const PACKAGE_YES_NO_SMALL = ['Yes', 'No'];
+/** Roles that don't get the "Approved?" filter (same as the web app). */
+export const PACKAGE_NO_APPROVED_ROLES = ['Agent', 'Sub-Agent', 'Agent-Staff'];
 
 /** One row from GET /package/getAll (PackagesGetAllViewModel; `id` comes from BaseModel). */
 export type PackageListItem = {

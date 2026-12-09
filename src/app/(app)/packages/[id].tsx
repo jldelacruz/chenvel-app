@@ -88,7 +88,7 @@ type DetailsProps = {
   onRetry?: () => void;
 };
 
-/** Package, Sender and Receiver cards; empty lines and cards are left out. */
+/** Package, Shipment, Sender and Receiver cards; empty values show as "-". */
 function PackageDetails({ pkg, full, loading, note, onRetry }: DetailsProps) {
   const palette = usePalette();
   const compact = useCompactLayout();
@@ -114,6 +114,14 @@ function PackageDetails({ pkg, full, loading, note, onRetry }: DetailsProps) {
     ],
     ['Postal Code', text(['senderPostal', 'senderPostalCode', 'senderZip'])],
   ];
+  // Where the package's shipment is: when it left, when it is expected and when it arrived.
+  // TODO: field names assumed; check them against a real /package/filter response.
+  const date = (fields: string[]) => formatDate(text(fields) || packageText(pkg, fields));
+  const shipment: DetailRow[] = [
+    ['Departure Date', date(['departureDate', 'dateDeparture', 'departure', 'dateDeparted', 'etd'])],
+    ['ETA', date(['eta', 'etaDate', 'dateEta', 'estimatedArrival', 'estimatedArrivalDate'])],
+    ['Arrival Date', date(['arrivalDate', 'dateArrival', 'arrival', 'dateArrived', 'arrivedDate'])],
+  ];
   const receiver: DetailRow[] = [
     ['Name', full?.receiverFullName],
     ['Phone', text(['receiverPhone', 'receiverPhoneNumber', 'receiverContactNo', 'receiverContact', 'receiverMobile'])],
@@ -124,6 +132,7 @@ function PackageDetails({ pkg, full, loading, note, onRetry }: DetailsProps) {
   return (
     <>
       <DetailSection title="Package" rows={details} />
+      <DetailSection title="Shipment" rows={shipment} />
       <DetailSection title="Sender" rows={sender} />
       <DetailSection title="Receiver" rows={receiver} />
       {loading ? (

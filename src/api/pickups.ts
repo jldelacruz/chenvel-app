@@ -73,6 +73,31 @@ export type PickupsResponse = { data: Pickup[]; total: number };
 /** Pickup statuses (same as the web app's PICKUP_STATUS). */
 export const PICKUP_STATUSES = ['LINED-UP', 'SCHEDULED', 'PICKED-UP', 'CANCELLED'] as const;
 
+/** "Search By" choices of the pickup filter (same as the web app's PICKUP_FILTER_CATEGORY). */
+export const PICKUP_SEARCH_BY = [
+  { value: 'Tracking Number', label: 'Tracking Number' },
+  { value: 'Client Name', label: 'Client Name' },
+  { value: 'Phone', label: 'Client Phone' },
+  { value: 'Postal', label: 'Postal Code' },
+  { value: 'Operator', label: 'Operator' },
+  { value: 'Created By', label: 'Created By' },
+];
+
+/** Empty-box payment statuses of the pickup filter (same as the web app's PAID_UNPAID). */
+export const PICKUP_PAYMENT_STATUSES = ['UNPAID', 'PAID'] as const;
+
+/** "Is Private?" choices of the pickup filter (same as the web app's PICKUP_FILTER). */
+export const PICKUP_PRIVATE_OPTIONS = [
+  { value: 'YES', label: 'YES' },
+  { value: 'NO', label: 'NO' },
+];
+
+/** How many filters are set (search by + search value count as one). */
+export const countPickupFilters = (filter: PickupFilter): number =>
+  (Object.keys(defaultPickupFilter) as (keyof PickupFilter)[]).filter((key) =>
+    key === 'searchBy' ? false : key === 'searchValue' ? !!filter.searchValue.trim() : filter[key] !== defaultPickupFilter[key],
+  ).length;
+
 /** Forwarders (same ids as the web app). */
 export const FORWARDERS = [
   { value: 2, label: 'FROSBYM INC' },
