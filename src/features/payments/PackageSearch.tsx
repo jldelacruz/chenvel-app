@@ -64,8 +64,16 @@ export function usePackageSearch() {
   return { number, trimmed, result, searching, search, onChangeText, clear };
 }
 
-/** The number field with its + button and the message under it. */
-export function PackageSearchField({ search, onSubmit }: { search: PackageSearch; onSubmit: () => void }) {
+type FieldProps = {
+  search: PackageSearch;
+  onSubmit: () => void;
+  /** The button's icon and accessible name. Default: + / "Add" (Apply Payment). */
+  buttonIcon?: string;
+  buttonLabel?: string;
+};
+
+/** The number field with its button (+ by default) and the message under it. */
+export function PackageSearchField({ search, onSubmit, buttonIcon = 'plus', buttonLabel = 'Add' }: FieldProps) {
   const palette = usePalette();
   const isError = search.result?.type === 'error';
 
@@ -88,8 +96,8 @@ export function PackageSearchField({ search, onSubmit }: { search: PackageSearch
           error={isError}
         />
         <PrimaryIconButton
-          icon="plus"
-          accessibilityLabel="Add"
+          icon={buttonIcon}
+          accessibilityLabel={buttonLabel}
           disabled={!search.trimmed}
           loading={search.searching}
           onPress={onSubmit}

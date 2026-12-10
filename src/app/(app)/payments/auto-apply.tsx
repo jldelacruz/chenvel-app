@@ -2,17 +2,17 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Snackbar, Text } from 'react-native-paper';
 
-import { toPayItemFromPackage, type Package, type ToPayItem } from '@/api/packages';
+import { packageDestination, toPayItemFromPackage, type Package, type ToPayItem } from '@/api/packages';
 import { customerPaymentFrom, packageApplications } from '@/api/payments';
 import { AmountDialog } from '@/components/AmountDialog';
-import { EmptyState } from '@/components/EmptyState';
+import { BlockButton } from '@/components/BlockButton';
+import { DetailSection, type DetailRow } from '@/components/DetailRows';
 import { InfoDialog } from '@/components/InfoDialog';
 import { ListCard } from '@/components/ListCard';
-import { Panel } from '@/components/Panel';
 import { Screen } from '@/components/Screen';
-import { PackageConfirmDialog } from '@/features/payments/PackageConfirmDialog';
 import { PackageSearchField, usePackageSearch } from '@/features/payments/PackageSearch';
 import { commissionPerPackage } from '@/features/payments/toPay';
+import { useCompactLayout } from '@/hooks/useCompactLayout';
 import { useAppSelector } from '@/store';
 import {
   errorMessage,
@@ -21,7 +21,7 @@ import {
   useLazySearchPaymentsByCustomerQuery,
 } from '@/store/api';
 import { spacing, usePalette } from '@/theme';
-import { formatMoney } from '@/utils/format';
+import { boxSize, formatMoney } from '@/utils/format';
 
 /** A confirmed package and the sender's payment found for it, waiting for the amount to apply. */
 type Pending = {
@@ -29,25 +29,25 @@ type Pending = {
   payment: { id: number; available: number; payor: string };
 };
 
-/** A package paid on this screen (listed under "Applied" until the screen is left). */
-type Applied = { key: string; name: string; number: string; amount: number; paymentId: number };
-
 /**
  * Auto Apply: pay a package without picking a payment first.
- *   1. Search the package by box, tracking or phone number and confirm it (Yes / No).
- *   2. Yes: the sender's payments are looked up (GET /payment/customerName with the package's
- *      `senderFullName2`) and the first one is used.
+ *   1. Search the package by box, tracking or phone number; what is found is shown under the field
+ *      (when the number has several unpaid packages, tap one to pick it).
+ *   2. Apply (bottom button): the sender's payments are looked up (GET /payment/customerName with
+ *      the package's `senderFullName2`) and the first one is used.
  *   3. Pop-up: how much of that payment to apply (at least the payable; the rest is commission).
  *   4. Applied right away (POST /payment/apply).
  */
 export default function AutoApplyScreen() {
   const palette = usePalette();
+  const compact = useCompactLayout(); // REG/HLF on phones, REGULAR/HALF on wide screens.
   const search = usePackageSearch();
-  // Packages found by the last search, waiting for Yes / No one at a time (first one is shown).
-  const [toConfirm, setToConfirm] = useState<Package[]>([]);
+  // Packages found by the last search, and the one picked to apply to.
+  const [found, setFound] = useState<Package[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const selected: Package | undefined = found[selectedIndex];
   const [findingPaymentOf, setFindingPaymentOf] = useState(''); // Sender being looked up.
   const [pending, setPending] = useState<Pending | null>(null);
-  const [applied, setApplied] = useState<Applied[]>([]);
   const [notice, setNotice] = useState(''); // Snackbar text; empty = hidden.
   const [info, setInfo] = useState(''); // Info pop-up text; empty = hidden.
   const [errorPopup, setErrorPopup] = useState(''); // Error pop-up text; empty = hidden.
@@ -57,23 +57,21 @@ export default function AutoApplyScreen() {
   const [applyPayment, { isLoading: applying }] = useApplyPaymentMutation();
   const userName = useAppSelector((state) => state.auth.session?.user.userName ?? '');
 
-  // Busy with a confirmed package: the next found package waits until it is done.
+  // Applying a package: no new search or apply until it is done.
   const busy = !!findingPaymentOf || !!pending || applying;
 
-  // + / Enter: look up the number's unpaid packages, then ask about each one in the pop-up.
+  // Search / Enter: look up the number's unpaid packages and show them under the field.
   const check = async () => {
     if (!search.trimmed || busy) return;
-    const found = await search.search();
-    if (found) setToConfirm(found.packages);
+    const result = await search.search();
+    setFound(result?.packages ?? []);
+    setSelectedIndex(0);
   };
 
-  const confirmNo = () => setToConfirm((prev) => prev.slice(1));
-
-  // Yes: find the sender's payment, then ask how much of it to apply.
-  const confirmYes = async () => {
-    const [pkg, ...rest] = toConfirm;
-    if (!pkg) return;
-    setToConfirm(rest);
+  // Apply: find the sender's payment, then ask how much of it to apply.
+  const startApply = async () => {
+    const pkg = selected;
+    if (!pkg || busy) return;
 
     const item = toPayItemFromPackage(pkg);
     if (item.recordId == null) {
@@ -120,11 +118,11 @@ export default function AutoApplyScreen() {
       await applyPayment(
         packageApplications(payment.id, [{ recordId: item.recordId, amount: item.amount }], userName, commission),
       ).unwrap();
-      setApplied((prev) => [
-        { key: `${item.id}-${Date.now()}`, name: item.fullName, number: item.number, amount, paymentId: payment.id },
-        ...prev,
-      ]);
-      search.clear();
+      // The package is paid: take it off the found list (the field is cleared once none are left).
+      const left = found.filter((pkg) => toPayItemFromPackage(pkg).id !== item.id);
+      setFound(left);
+      setSelectedIndex(0);
+      if (left.length === 0) search.clear();
       setNotice(`Applied ${formatMoney(amount)} to ${item.fullName}.`);
     } catch (error) {
       setErrorPopup(errorMessage(error));
@@ -139,42 +137,56 @@ export default function AutoApplyScreen() {
   return (
     <View style={styles.fill}>
       {/* `wide`: same width as the Payments list on web / landscape. */}
-      <Screen wide icon="cash-plus" title="Auto Apply" subtitle="Input box number, tracking number or phone number. The sender’s payment is used.">
-        <PackageSearchField search={search} onSubmit={check} />
+      <Screen
+        wide
+        icon="cash-plus"
+        title="Auto Apply"
+        subtitle="Input box number, tracking number or phone number. The sender’s payment is used."
+        footer={
+          <BlockButton
+            icon="check"
+            onPress={() => void startApply()}
+            loading={!!findingPaymentOf || applying}
+            disabled={!selected || busy}
+          >
+            Apply
+          </BlockButton>
+        }
+      >
+        <PackageSearchField search={search} onSubmit={check} buttonIcon="magnify" buttonLabel="Search" />
+
+        {found.length > 1 && (
+          <View style={styles.section}>
+            <Text variant="titleMedium" accessibilityRole="header" style={{ color: palette.ink }}>
+              Found {found.length} packages
+            </Text>
+            {found.map((pkg, i) => (
+              <ListCard
+                key={toPayItemFromPackage(pkg).id}
+                icon={i === selectedIndex ? 'radiobox-marked' : 'radiobox-blank'}
+                title={pkg.senderFullName || '-'}
+                subtitle={pkg.boxno || pkg.trackNo}
+                onPress={busy ? undefined : () => setSelectedIndex(i)}
+                trailing={
+                  <Text variant="titleSmall" style={[styles.amount, { color: palette.ink }]}>
+                    {formatMoney(Number(pkg.payable) || 0)}
+                  </Text>
+                }
+                accessibilityLabel={`Pick ${pkg.senderFullName}, ${pkg.boxno || pkg.trackNo}`}
+              />
+            ))}
+          </View>
+        )}
+
+        {selected && <DetailSection title="Package" rows={packageRows(selected, compact)} />}
 
         {(!!findingPaymentOf || applying) && (
           <Text variant="bodySmall" style={{ color: palette.primary }} accessibilityLiveRegion="polite">
             {findingPaymentOf ? `Finding ${findingPaymentOf}’s payment…` : 'Applying payment…'}
           </Text>
         )}
-
-        <View style={styles.section}>
-          <Text variant="titleMedium" accessibilityRole="header" style={{ color: palette.ink }}>
-            Applied
-          </Text>
-          {applied.length === 0 ? (
-            <Panel>
-              <EmptyState icon="cash-check" message="Packages you pay here are listed here." />
-            </Panel>
-          ) : (
-            applied.map((entry) => (
-              <ListCard
-                key={entry.key}
-                icon="check-circle-outline"
-                title={entry.name}
-                subtitle={[entry.number, `Payment #${entry.paymentId}`].filter(Boolean).join(' · ')}
-                trailing={
-                  <Text variant="titleSmall" style={[styles.amount, { color: palette.ink }]}>
-                    {formatMoney(entry.amount)}
-                  </Text>
-                }
-              />
-            ))
-          )}
-        </View>
       </Screen>
 
-      <PackageConfirmDialog pkg={busy ? null : (toConfirm[0] ?? null)} onYes={confirmYes} onNo={confirmNo} />
       <AmountDialog
         visible={!!pending}
         title="How much do you want to apply?"
@@ -197,6 +209,17 @@ export default function AutoApplyScreen() {
     </View>
   );
 }
+
+/** The found package's details (empty values show as "-"). */
+const packageRows = (pkg: Package, short: boolean): DetailRow[] => [
+  ['Box #', pkg.boxno],
+  ['Tracking #', pkg.trackNo || '-'],
+  ['Sender', pkg.senderFullName],
+  ['Receiver', pkg.receiverFullName],
+  ['Size', boxSize(pkg.equivalent, short)],
+  ['Destination', packageDestination(pkg)],
+  ['Payable', formatMoney(Number(pkg.payable) || 0)],
+];
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
