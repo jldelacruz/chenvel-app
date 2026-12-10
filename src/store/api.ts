@@ -85,6 +85,34 @@ export type PaymentLogsArgs = { kind: PaymentLogKind; paymentId: number; length:
 /** The first `length` history entries of a payment, and whether there are more. */
 export type PaymentLogsPage = { rows: PaymentLog[]; hasMore: boolean };
 
+export type TotalExcessArgs = {
+  companyId: number;
+  agentId: number;
+  isConfirmed: boolean;
+  isHold: boolean;
+  status: string;
+};
+
+/**
+ * The total from /payment/totalExcess: a bare number (or numeric string), or an object holding it
+ * (e.g. `{ totalExcess: 123 }`). Null when no number is found.
+ */
+const totalFromResponse = (response: unknown): number | null => {
+  const asNumber = (value: unknown) =>
+    (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number.isFinite(Number(value))
+      ? Number(value)
+      : null;
+  const direct = asNumber(response);
+  if (direct != null) return direct;
+  if (!response || typeof response !== 'object') return null;
+  const record = response as Record<string, unknown>;
+  for (const key of ['totalExcess', 'TotalExcess', 'excess', 'total', 'balance', 'amount', 'data', 'Data']) {
+    const value = asNumber(record[key]);
+    if (value != null) return value;
+  }
+  return null;
+};
+
 export type PickupsArgs = { filter: PickupFilter; start: number; length: number };
 export type PackagesArgs = { filter: PackageListFilter; start: number; length: number };
 export type EmptyBoxesArgs = { filter: EmptyBoxFilter; start: number; length: number };
@@ -149,6 +177,13 @@ export const api = createApi({
     searchPaymentsByCustomer: build.query<unknown[], string>({
       query: (name) => ({ url: '/payment/customerName', params: { name } }),
       transformResponse: (response: unknown) => logsFromResponse(response),
+    }),
+    // GET /payment/totalExcess?companyId&agentId&isConfirmed&isHold&status: the total amount still
+    // available on the user's payments. Reloaded after a payment is applied ('Payments' tag).
+    getTotalExcess: build.query<number | null, TotalExcessArgs>({
+      query: (params) => ({ url: '/payment/totalExcess', params }),
+      transformResponse: (response: unknown) => totalFromResponse(response),
+      providesTags: ['Payments'],
     }),
     // POST /payment/apply with one entry per package. Success reloads the payments table, since
     // the payments' available amounts change.
@@ -296,6 +331,7 @@ export const {
   useGetPaymentQuery,
   useLazyGetPaymentQuery,
   useLazySearchPaymentsByCustomerQuery,
+  useGetTotalExcessQuery,
   useGetPaymentLogsQuery,
   useApplyPaymentMutation,
   useGetPickupsQuery,

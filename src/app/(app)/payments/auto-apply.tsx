@@ -1,3 +1,4 @@
+import { skipToken } from '@reduxjs/toolkit/query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Snackbar, Text } from 'react-native-paper';
@@ -12,15 +13,19 @@ import { ListCard } from '@/components/ListCard';
 import { Screen } from '@/components/Screen';
 import { PackageSearchField, usePackageSearch } from '@/features/payments/PackageSearch';
 import { commissionPerPackage } from '@/features/payments/toPay';
+import { useAnimatedNumber } from '@/hooks/useAnimatedNumber';
 import { useCompactLayout } from '@/hooks/useCompactLayout';
-import { useAppSelector } from '@/store';
+import { useAppDispatch, useAppSelector } from '@/store';
 import {
+  api,
   errorMessage,
+  type TotalExcessArgs,
   useApplyPaymentMutation,
+  useGetTotalExcessQuery,
   useLazyGetPaymentQuery,
   useLazySearchPaymentsByCustomerQuery,
 } from '@/store/api';
-import { spacing, usePalette } from '@/theme';
+import { fontFamilies, spacing, usePalette } from '@/theme';
 import { boxSize, formatMoney } from '@/utils/format';
 
 /** A confirmed package and the sender's payment found for it, waiting for the amount to apply. */
@@ -56,6 +61,14 @@ export default function AutoApplyScreen() {
   const [getPayment] = useLazyGetPaymentQuery();
   const [applyPayment, { isLoading: applying }] = useApplyPaymentMutation();
   const userName = useAppSelector((state) => state.auth.session?.user.userName ?? '');
+  const user = useAppSelector((state) => state.auth.session?.user);
+
+  // The user's total available amount (confirmed, not on hold, verified payments).
+  const totalExcessArgs: TotalExcessArgs | null = user
+    ? { companyId: user.companyId, agentId: user.agentId, isConfirmed: true, isHold: false, status: 'VERIFIED' }
+    : null;
+  const totalExcess = useGetTotalExcessQuery(totalExcessArgs ?? skipToken);
+  const dispatch = useAppDispatch();
 
   // Applying a package: no new search or apply until it is done.
   const busy = !!findingPaymentOf || !!pending || applying;
@@ -118,6 +131,15 @@ export default function AutoApplyScreen() {
       await applyPayment(
         packageApplications(payment.id, [{ recordId: item.recordId, amount: item.amount }], userName, commission),
       ).unwrap();
+      // Take the applied amount off the total right away; the total is then reloaded from the
+      // server (applying refreshes payment data), which replaces this with its own figure.
+      if (totalExcessArgs) {
+        dispatch(
+          api.util.updateQueryData('getTotalExcess', totalExcessArgs, (total) =>
+            total == null ? total : Math.max(0, total - amount),
+          ),
+        );
+      }
       // The package is paid: take it off the found list (the field is cleared once none are left).
       const left = found.filter((pkg) => toPayItemFromPackage(pkg).id !== item.id);
       setFound(left);
@@ -153,6 +175,29 @@ export default function AutoApplyScreen() {
           </BlockButton>
         }
       >
+        <View>
+          {totalExcess.isError ? (
+            <Text variant="bodyMedium" style={{ color: palette.error }}>
+              Couldn’t load the total available amount. {errorMessage(totalExcess.error)}
+            </Text>
+          ) : (
+            // Label on top, the amount big under it, both on the left. Screen readers announce changes.
+            <View style={styles.total} accessibilityLiveRegion="polite">
+              <Text variant="bodyLarge" style={{ color: palette.muted }}>
+                {totalExcess.isFetching && totalExcess.data == null ? 'Total Available (loading…)' : 'Total Available'}
+              </Text>
+              {/* Mounted once the total has loaded, so it counts only on later changes (not from 0). */}
+              {totalExcess.data == null ? (
+                <Text variant="displaySmall" style={[styles.totalAmount, { color: palette.primary }]}>
+                  {formatMoney(0)}
+                </Text>
+              ) : (
+                <AnimatedTotal amount={totalExcess.data} />
+              )}
+            </View>
+          )}
+        </View>
+
         <PackageSearchField search={search} onSubmit={check} buttonIcon="magnify" buttonLabel="Search" />
 
         {found.length > 1 && (
@@ -210,6 +255,21 @@ export default function AutoApplyScreen() {
   );
 }
 
+/** The total in big type; it counts down to the new figure (in red) when it drops. */
+function AnimatedTotal({ amount }: { amount: number }) {
+  const palette = usePalette();
+  const { value, decreasing } = useAnimatedNumber(amount);
+  return (
+    <Text
+      variant="displaySmall"
+      style={[styles.totalAmount, { color: decreasing ? palette.error : palette.primary }]}
+      accessibilityLabel={formatMoney(amount)} // Screen readers get the final figure, not each step.
+    >
+      {formatMoney(Math.round(value))}
+    </Text>
+  );
+}
+
 /** The found package's details (empty values show as "-"). */
 const packageRows = (pkg: Package, short: boolean): DetailRow[] => [
   ['Box #', pkg.boxno],
@@ -225,4 +285,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   section: { gap: spacing.compactCard, marginTop: 10 },
   amount: { fontVariant: ['tabular-nums'] },
+  total: { gap: 4, paddingVertical: 8 },
+  totalAmount: { fontFamily: fontFamilies.semibold, fontVariant: ['tabular-nums'] },
 });
