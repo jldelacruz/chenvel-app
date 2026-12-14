@@ -9,6 +9,7 @@ import {
   PACKAGE_NO_APPROVED_ROLES,
   PACKAGE_ORIGINS,
   PACKAGE_PAYMENT_STATUSES,
+  PACKAGE_STATUSES,
   PACKAGE_YES_NO,
   PACKAGE_YES_NO_SMALL,
   type PackagesFilter,
@@ -40,6 +41,7 @@ const ISLAND_OPTIONS = withAll(0, PACKAGE_ISLANDS);
 const ORIGIN_OPTIONS = withAll(0, PACKAGE_ORIGINS);
 const FORWARDER_OPTIONS = withAll(0, FORWARDERS);
 const PAYMENT_STATUS_OPTIONS = withAll('', PACKAGE_PAYMENT_STATUSES);
+const STATUS_OPTIONS = withAll('', textOptions(PACKAGE_STATUSES));
 const YES_NO_OPTIONS = withAll('', textOptions(PACKAGE_YES_NO));
 const YES_NO_SMALL_OPTIONS = withAll('', textOptions(PACKAGE_YES_NO_SMALL));
 const EQUIVALENT_OPTIONS = withAll('', textOptions(EQUIVALENTS));
@@ -133,6 +135,7 @@ function FilterForm({ filter, onApply, onDismiss }: Omit<Props, 'visible'>) {
         loading={provinces.isFetching}
         onChange={(statePH) => update({ statePH })}
       />
+      <SelectField label="Status" value={values.status} options={STATUS_OPTIONS} onChange={(status) => update({ status })} />
       {/* Short values: side by side even on phones. */}
       <FormRow>
         <SelectField

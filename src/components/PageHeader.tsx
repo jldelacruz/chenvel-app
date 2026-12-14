@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Icon, Text } from 'react-native-paper';
 
@@ -8,10 +9,12 @@ type Props = {
   subtitle?: string;
   /** Icon in a light blue tile before the title (same icons as the drawer's menu). */
   icon?: string;
+  /** Shown at the right end of the title's row (e.g. a small dropdown). */
+  titleRight?: ReactNode;
 };
 
 /** Bold page title (28), optionally with an icon tile before it, and a grey subtitle (15) underneath. */
-export function PageHeader({ title, subtitle, icon }: Props) {
+export function PageHeader({ title, subtitle, icon, titleRight }: Props) {
   const palette = usePalette();
   return (
     <View style={styles.container}>
@@ -24,6 +27,7 @@ export function PageHeader({ title, subtitle, icon }: Props) {
         <Text variant="headlineMedium" accessibilityRole="header" style={[styles.title, { color: palette.ink }]}>
           {title}
         </Text>
+        {titleRight ? <View style={styles.titleRight}>{titleRight}</View> : null}
       </View>
       {subtitle ? (
         <Text variant="bodyLarge" style={{ color: palette.muted }}>
@@ -38,5 +42,6 @@ const styles = StyleSheet.create({
   container: { gap: 6 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tile: { width: 44, height: 44, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
-  title: { flexShrink: 1 }, // Long titles wrap beside the icon instead of pushing off screen.
+  title: { flexShrink: 1 },
+  titleRight: { marginLeft: 'auto' }, // Long titles wrap beside the icon instead of pushing off screen.
 });

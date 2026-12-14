@@ -1,6 +1,7 @@
 import { CommissionHero } from '@/components/CommissionHero';
 import { HomeStats } from '@/components/HomeStats';
 import { Screen } from '@/components/Screen';
+import { UnpaidHero } from '@/components/UnpaidHero';
 import { UserMenu } from '@/components/UserMenu';
 import { useDisplayName } from '@/hooks/useDisplayName';
 
@@ -19,6 +20,7 @@ export default function HomeScreen() {
       subtitle={name ? `${name}, what would you like to do today?` : 'What would you like to do today?'}
     >
       <CommissionHero />
+      <UnpaidHero />
       <HomeStats />
     </Screen>
   );

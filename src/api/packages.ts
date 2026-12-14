@@ -89,7 +89,7 @@ export type PackageListFilter = Record<string, string | number>;
 /**
  * The packages list's filter, as edited in the filter pop-up: the same fields as the web app's
  * "Filter Packages". '' / 0 / false means "not set". Dates are 'YYYY-MM-DD'.
- * TODO: not yet on the app: Status (PACKAGE_STATUS), ETA Range and Trucking Company.
+ * TODO: not yet on the app: ETA Range and Trucking Company.
  */
 export type PackagesFilter = {
   isDeleted: boolean;
@@ -108,6 +108,8 @@ export type PackagesFilter = {
   statePH: number;
   searchBy: string;
   searchValue: string;
+  /** Package status (PACKAGE_STATUSES); also set by the dropdown beside the Packages title. */
+  status: string;
   paymentStatus: string;
   /** "Fragile?" on the form. */
   isCommercial: string;
@@ -129,6 +131,7 @@ export const defaultPackagesFilter: PackagesFilter = {
   statePH: 0,
   searchBy: '',
   searchValue: '',
+  status: '',
   paymentStatus: '',
   isCommercial: '',
   equivalent: '',
@@ -191,6 +194,9 @@ export const PACKAGE_ISLANDS = [
 /** country: only Japan's id is known (JAPAN_COUNTRY_ID). */
 export const PACKAGE_ORIGINS = [{ value: 116, label: 'JAPAN' }];
 /** REPORT_STATUS. "PAID" is only the label: the server knows it as "WITH REPORT". */
+/** Package statuses, in the order a package goes through them (sent as `status`). */
+export const PACKAGE_STATUSES = ['PACKING LIST', 'REMAINING', 'OUTGOING', 'DELIVERED'];
+
 export const PACKAGE_PAYMENT_STATUSES = [
   { value: 'UNPAID', label: 'UNPAID' },
   { value: 'WITH REPORT', label: 'PAID' },

@@ -18,6 +18,9 @@ type MenuItem = { href: Href; path: string; label: string; caption: string; icon
 /** The app's pages, listed in the drawer. Add a page here to give it a menu entry. */
 const menu: MenuItem[] = [
   { href: '/', path: '/', label: 'Home', caption: 'Overview', icon: 'home-outline' },
+  { href: '/packages', path: '/packages', label: 'Packages', caption: 'All packages status', icon: 'package-variant-closed' },
+  { href: '/orders', path: '/orders', label: 'Orders', caption: 'Empty box orders', icon: 'cart-outline' },
+  { href: '/pickups', path: '/pickups', label: 'Pickups', caption: 'Packages for pickup', icon: 'truck-outline' },
   { href: '/payments', path: '/payments', label: 'Payments', caption: 'List of payments', icon: 'credit-card-outline' },
   {
     href: '/payments/auto-apply',
@@ -26,9 +29,6 @@ const menu: MenuItem[] = [
     caption: 'Pay a package to release',
     icon: 'cash-plus',
   },
-  { href: '/pickups', path: '/pickups', label: 'Pickups', caption: 'Packages for pickup', icon: 'truck-outline' },
-  { href: '/packages', path: '/packages', label: 'Packages', caption: 'All packages status', icon: 'package-variant-closed' },
-  { href: '/orders', path: '/orders', label: 'Orders', caption: 'Empty box orders', icon: 'cart-outline' },
 ];
 
 const DrawerContext = createContext<{ open: () => void } | null>(null);

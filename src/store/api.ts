@@ -85,6 +85,9 @@ export type PaymentLogsArgs = { kind: PaymentLogKind; paymentId: number; length:
 /** The first `length` history entries of a payment, and whether there are more. */
 export type PaymentLogsPage = { rows: PaymentLog[]; hasMore: boolean };
 
+/** Where a commission comes from: packages or empty-box orders. */
+export type CommissionKind = 'package' | 'emptybox';
+
 export type TotalExcessArgs = {
   companyId: number;
   agentId: number;
@@ -181,33 +184,30 @@ export const api = createApi({
       query: (name) => ({ url: '/payment/customerName', params: { name } }),
       transformResponse: (response: unknown) => logsFromResponse(response),
     }),
-    // GET /package/status/count?countStatus=outgoing -> a plain number (e.g. 3937): how many
-    // packages have that status (Home's stat cards). Reloaded after a payment is applied.
-    getPackageStatusCount: build.query<number | null, string>({
-      query: (countStatus) => ({ url: '/package/status/count', params: { countStatus } }),
+    // GET /package/status/count?countStatus=outgoing[&month=12] -> a plain number (e.g. 3937):
+    // how many packages have that status, optionally in one month (1-12) (Home's stat cards).
+    // Reloaded after a payment is applied.
+    getPackageStatusCount: build.query<number | null, { countStatus: string; month?: number }>({
+      query: (params) => ({ url: '/package/status/count', params }),
       transformResponse: (response: unknown) => totalFromResponse(response, ['count', 'Count', 'total', 'data', 'Data']),
       providesTags: ['Payments'],
     }),
-    // GET /commission/package/filter/count?companyId=: the company's commission total (Home's
-    // hero). POST is refused (405). Reloaded after a payment is applied, since applying can add
-    // commission.
-    getCommissionTotal: build.query<number | null, number>({
-      query: (companyId) => ({ url: '/commission/package/filter/count', params: { companyId } }),
-      transformResponse: (response: unknown) => {
-        if (__DEV__) console.log('[commission/package/filter/count] response:', response);
-        return totalFromResponse(response, [
-          'totalCommission',
-          'TotalCommission',
-          'commission',
-          'Commission',
-          'total',
-          'amount',
-          'count',
-          'data',
-          'Data',
-        ]);
-      },
+    // GET /package/unpaid/total?companyId&agentId&status -> a plain amount (e.g. 65970.00): the
+    // unpaid total of the packages with that status. `status` is required (empty is refused with
+    // 400, and ALL gives 0), so Home adds up one call per status. Reloaded after a payment is applied.
+    getUnpaidTotal: build.query<number | null, { companyId: number; agentId: number; status: string }>({
+      query: (params) => ({ url: '/package/unpaid/total', params }),
+      transformResponse: (response: unknown) => totalFromResponse(response, ['total', 'amount', 'data']),
       providesTags: ['Payments'],
+    }),
+    // GET /commission/{package|emptybox}/company/{companyId} -> { companyId, companyName,
+    // totalCommission, ... }: the company's commission from packages or from empty-box orders.
+    // Reloaded after a payment is applied or an order is saved.
+    getCommissionTotal: build.query<number | null, { kind: CommissionKind; companyId: number }>({
+      query: ({ kind, companyId }) => `/commission/${kind}/company/${companyId}`,
+      transformResponse: (response: unknown) =>
+        totalFromResponse(response, ['totalCommission', 'commission', 'total', 'amount', 'count', 'data']),
+      providesTags: ['Payments', 'Orders'],
     }),
     // GET /payment/totalExcess?companyId&agentId&isConfirmed&isHold&status: the total amount still
     // available on the user's payments. Reloaded after a payment is applied ('Payments' tag).
@@ -365,6 +365,7 @@ export const {
   useGetTotalExcessQuery,
   useGetCommissionTotalQuery,
   useGetPackageStatusCountQuery,
+  useGetUnpaidTotalQuery,
   useGetPaymentLogsQuery,
   useApplyPaymentMutation,
   useGetPickupsQuery,

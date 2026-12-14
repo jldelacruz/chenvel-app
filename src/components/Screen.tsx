@@ -41,6 +41,8 @@ type Props = {
   fullWidth?: boolean;
   /** Shown at the top right, level with the back button (e.g. the account menu on Home). */
   headerRight?: ReactNode;
+  /** Shown at the right end of the title's row (e.g. a small dropdown). */
+  titleRight?: ReactNode;
   /** Pinned to the bottom in a white bar, e.g. the page's main button. */
   footer?: ReactNode;
   /** Pull down to reload (phones). Use with usePullToRefresh. */
@@ -63,6 +65,7 @@ export function Screen({
   wide = false,
   fullWidth = false,
   headerRight,
+  titleRight,
   footer,
   onRefresh,
   refreshing = false,
@@ -109,7 +112,7 @@ export function Screen({
                 {headerRight}
               </View>
             )}
-            {title ? <PageHeader title={title} subtitle={subtitle} icon={icon} /> : null}
+            {title ? <PageHeader title={title} subtitle={subtitle} icon={icon} titleRight={titleRight} /> : null}
           </View>
         )}
         {children}

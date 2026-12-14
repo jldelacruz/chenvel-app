@@ -7,11 +7,13 @@ import {
   defaultPickupFilter,
   pickupSearchByLabel,
   pickupSearchCandidates,
+  PICKUP_STATUSES,
   type PickupFilter,
 } from '@/api/pickups';
 import { AppDataTable } from '@/components/AppDataTable';
 import { BlockButton } from '@/components/BlockButton';
 import { HeaderIconButton } from '@/components/HeaderIconButton';
+import { InlineSelect } from '@/components/InlineSelect';
 import { ListSearchBar } from '@/components/ListSearchBar';
 import { Screen } from '@/components/Screen';
 import { useMultiSearch, type SearchCount } from '@/hooks/useMultiSearch';
@@ -22,6 +24,9 @@ import { PickupFilterDialog } from '@/features/pickups/PickupFilterDialog';
 import { errorMessage, useGetPickupsQuery } from '@/store/api';
 import { usePalette } from '@/theme';
 import { join } from '@/utils/format';
+
+/** The status dropdown beside the title: ALL, then the filter pop-up's statuses. */
+const STATUS_OPTIONS = [{ value: '', label: 'ALL' }, ...PICKUP_STATUSES.map((s) => ({ value: s as string, label: s }))];
 
 const ROWS_PER_PAGE_OPTIONS = [5, 10, 25, 50]; // The first option is the default.
 
@@ -67,6 +72,18 @@ export default function PickupsScreen() {
         icon="truck-outline"
         subtitle="Packages scheduled for pickup."
         wide
+        titleRight={
+          // Same as Status in the filter pop-up (they set the same filter).
+          <InlineSelect
+            value={filter.status}
+            options={STATUS_OPTIONS}
+            onChange={(status) => {
+              setFilter((f) => ({ ...f, status }));
+              setPage(0);
+            }}
+            accessibilityLabel="Status"
+          />
+        }
         {...pull}
         footer={
           // Opens the form for a new pickup.

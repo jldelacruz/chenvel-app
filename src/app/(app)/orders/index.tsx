@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import {
   countOrderFilters,
   defaultOrderFilter,
+  ORDER_STATUSES,
   orderNumber,
   orderSearchByLabel,
   orderSearchCandidates,
@@ -15,6 +16,7 @@ import {
 import { AppDataTable } from '@/components/AppDataTable';
 import { BlockButton } from '@/components/BlockButton';
 import { HeaderIconButton } from '@/components/HeaderIconButton';
+import { InlineSelect } from '@/components/InlineSelect';
 import { ListSearchBar } from '@/components/ListSearchBar';
 import { Screen } from '@/components/Screen';
 import { orderColumns } from '@/features/orders/orderColumns';
@@ -24,6 +26,9 @@ import { useMultiSearch, type SearchCount } from '@/hooks/useMultiSearch';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { errorMessage, useGetEmptyBoxesQuery } from '@/store/api';
 import { join } from '@/utils/format';
+
+/** The status dropdown beside the title: ALL, then the filter pop-up's statuses. */
+const STATUS_OPTIONS = [{ value: '', label: 'ALL' }, ...ORDER_STATUSES.map((s) => ({ value: s, label: s }))];
 
 const ROWS_PER_PAGE_OPTIONS = [5, 10, 25, 50]; // The first option is the default.
 
@@ -62,6 +67,18 @@ export default function OrdersScreen() {
         title="Orders"
         subtitle="Empty box orders."
         wide
+        titleRight={
+          // Same as Status in the filter pop-up (they set the same filter).
+          <InlineSelect
+            value={filter.status}
+            options={STATUS_OPTIONS}
+            onChange={(status) => {
+              setFilter((f) => ({ ...f, status }));
+              setPage(0);
+            }}
+            accessibilityLabel="Status"
+          />
+        }
         {...pull}
         footer={
           // Opens the form for a new order.
