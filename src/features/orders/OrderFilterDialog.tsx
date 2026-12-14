@@ -4,7 +4,6 @@ import { useState } from 'react';
 import {
   defaultOrderFilter,
   ORDER_PAYMENT_STATUSES,
-  ORDER_SEARCH_BY,
   ORDER_STATUSES,
   ORDER_YES_NO,
   type OrderFilter,
@@ -14,7 +13,6 @@ import { DateField } from '@/components/DateField';
 import { FilterDialog, FilterDialogBody, textOptions, withAll } from '@/components/FilterDialog';
 import { FormRow } from '@/components/FormLayout';
 import { SelectField } from '@/components/SelectField';
-import { TextField } from '@/components/TextField';
 import { useGetAgentsQuery, useGetCompaniesQuery, useGetStatesQuery } from '@/store/api';
 
 type Props = {
@@ -26,7 +24,6 @@ type Props = {
   onDismiss: () => void;
 };
 
-const SEARCH_BY_OPTIONS = withAll('', ORDER_SEARCH_BY);
 const STATUS_OPTIONS = withAll('', textOptions(ORDER_STATUSES));
 const PAYMENT_STATUS_OPTIONS = withAll('', textOptions(ORDER_PAYMENT_STATUSES));
 const YES_NO_OPTIONS = withAll('', ORDER_YES_NO);
@@ -53,22 +50,7 @@ function FilterForm({ filter, onApply, onDismiss }: Omit<Props, 'visible'>) {
 
   return (
     <FilterDialogBody onReset={() => onApply(defaultOrderFilter)} onApply={apply} onCancel={onDismiss}>
-      <SelectField
-        label="Search By"
-        value={values.searchBy}
-        options={SEARCH_BY_OPTIONS}
-        onChange={(searchBy) => update({ searchBy })}
-      />
-      <TextField
-        label="Search"
-        icon="magnify"
-        placeholder={`Input ${values.searchBy ? values.searchBy.toLowerCase() : 'keyword'} ...`}
-        value={values.searchValue}
-        onChangeText={(searchValue) => update({ searchValue })}
-        onSubmitEditing={apply}
-        returnKeyType="search"
-        autoCapitalize="characters"
-      />
+      {/* Searching is done in the search bar on the Orders screen (Search By is worked out). */}
       <DateField
         label="Posting Date Start"
         value={values.postingDate}

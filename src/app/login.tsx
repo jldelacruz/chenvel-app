@@ -10,7 +10,7 @@ import { login } from '@/store/authSlice';
 import { CONTENT_MAX_WIDTH, radii, shadows, spacing, usePalette } from '@/theme';
 
 // There is no form: the button signs in with this fixed test account.
-const TEST_ACCOUNT = { userName: 'csi.testing', password: 'testing@' };
+const TEST_ACCOUNT = { userName: 'CristinaCortez', password: '09178478623' };
 
 export default function LoginScreen() {
   const palette = usePalette();

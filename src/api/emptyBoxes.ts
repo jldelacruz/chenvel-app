@@ -57,11 +57,33 @@ export const toEmptyBoxFilter = (filter: OrderFilter): EmptyBoxFilter => {
   return params;
 };
 
-/** How many filters are set (search by + search value count as one). */
-export const countOrderFilters = (filter: OrderFilter): number => {
-  const { searchBy, searchValue, ...rest } = toEmptyBoxFilter(filter);
-  return Object.keys(rest).length + (searchBy && searchValue ? 1 : 0);
+/** How many filters are set in the filter pop-up (the search bar's search isn't counted). */
+export const countOrderFilters = (filter: OrderFilter): number =>
+  Object.keys(toEmptyBoxFilter({ ...filter, searchBy: '', searchValue: '' })).length;
+
+/**
+ * The "Search By" options the Orders search text could be meant for, most likely first (the
+ * screen tries them all and shows the first that finds something; see useMultiSearch).
+ *   - Letters and digits: an order code (like "ABC-123456-789"), or text in the memo.
+ *   - Letters only: the client's, operator's or creator's name, or text in the memo.
+ *   - Digits: a Dempio # (18 digits), a phone (9 to 11) or a postal code (7); the one whose
+ *     length fits goes first. Memos often hold numbers too. Part of a value also matches.
+ */
+export const orderSearchCandidates = (value: string): string[] => {
+  const text = value.trim();
+  const hasLetter = /[a-z]/i.test(text);
+  const hasDigit = /\d/.test(text);
+  if (hasLetter && hasDigit) return ['Order Number', 'Memo'];
+  if (hasLetter) return ['Client Name', 'Operator', 'Created By', 'Memo'];
+  const digits = text.replace(/\D/g, '').length;
+  if (digits === 7) return ['Postal', 'Tracking Number', 'Phone', 'Memo'];
+  if (digits >= 9 && digits <= 11) return ['Phone', 'Tracking Number', 'Postal', 'Memo'];
+  return ['Tracking Number', 'Phone', 'Postal', 'Memo'];
 };
+
+/** The option's name as shown in the app (e.g. 'Tracking Number' -> 'Dempio #'). */
+export const orderSearchByLabel = (searchBy: string): string =>
+  ORDER_SEARCH_BY.find((option) => option.value === searchBy)?.label ?? searchBy;
 
 /** "Search By" choices of the order filter (same as the web app's ORDER_FILTER_CATEGORY). */
 export const ORDER_SEARCH_BY = [

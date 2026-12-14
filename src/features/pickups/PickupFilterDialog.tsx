@@ -7,14 +7,12 @@ import {
   FORWARDERS,
   PICKUP_PAYMENT_STATUSES,
   PICKUP_PRIVATE_OPTIONS,
-  PICKUP_SEARCH_BY,
   PICKUP_STATUSES,
   type PickupFilter,
 } from '@/api/pickups';
 import { DateField } from '@/components/DateField';
 import { FilterDialog, FilterDialogBody, textOptions, withAll } from '@/components/FilterDialog';
 import { SelectField } from '@/components/SelectField';
-import { TextField } from '@/components/TextField';
 import { useGetAgentsQuery, useGetCitiesQuery, useGetCompaniesQuery, useGetStatesQuery } from '@/store/api';
 
 type Props = {
@@ -27,7 +25,6 @@ type Props = {
 };
 
 const FORWARDER_OPTIONS = withAll(0, FORWARDERS);
-const SEARCH_BY_OPTIONS = withAll('', PICKUP_SEARCH_BY);
 const STATUS_OPTIONS = withAll('', textOptions(PICKUP_STATUSES));
 const PAYMENT_STATUS_OPTIONS = withAll('', textOptions(PICKUP_PAYMENT_STATUSES));
 const PRIVATE_OPTIONS = withAll('', PICKUP_PRIVATE_OPTIONS);
@@ -55,22 +52,7 @@ function FilterForm({ filter, onApply, onDismiss }: Omit<Props, 'visible'>) {
 
   return (
     <FilterDialogBody onReset={() => onApply(defaultPickupFilter)} onApply={apply} onCancel={onDismiss}>
-      <SelectField
-        label="Search By"
-        value={values.searchBy}
-        options={SEARCH_BY_OPTIONS}
-        onChange={(searchBy) => update({ searchBy })}
-      />
-      <TextField
-        label="Search"
-        icon="magnify"
-        placeholder={`Input ${values.searchBy ? values.searchBy.toLowerCase() : 'keyword'} ...`}
-        value={values.searchValue}
-        onChangeText={(searchValue) => update({ searchValue })}
-        onSubmitEditing={apply}
-        returnKeyType="search"
-        autoCapitalize="characters"
-      />
+      {/* Searching is done in the search bar on the Pickups screen (Search By is worked out). */}
       <DateField label="Pick-Up Date Start" value={values.datePickup} onChange={(datePickup) => update({ datePickup })} />
       <DateField
         label="Pick-Up Date End"

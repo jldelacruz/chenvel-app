@@ -97,7 +97,10 @@ export type TotalExcessArgs = {
  * The total from /payment/totalExcess: a bare number (or numeric string), or an object holding it
  * (e.g. `{ totalExcess: 123 }`). Null when no number is found.
  */
-const totalFromResponse = (response: unknown): number | null => {
+const totalFromResponse = (
+  response: unknown,
+  keys = ['totalExcess', 'TotalExcess', 'excess', 'total', 'balance', 'amount', 'data', 'Data'],
+): number | null => {
   const asNumber = (value: unknown) =>
     (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number.isFinite(Number(value))
       ? Number(value)
@@ -106,7 +109,7 @@ const totalFromResponse = (response: unknown): number | null => {
   if (direct != null) return direct;
   if (!response || typeof response !== 'object') return null;
   const record = response as Record<string, unknown>;
-  for (const key of ['totalExcess', 'TotalExcess', 'excess', 'total', 'balance', 'amount', 'data', 'Data']) {
+  for (const key of keys) {
     const value = asNumber(record[key]);
     if (value != null) return value;
   }
@@ -177,6 +180,34 @@ export const api = createApi({
     searchPaymentsByCustomer: build.query<unknown[], string>({
       query: (name) => ({ url: '/payment/customerName', params: { name } }),
       transformResponse: (response: unknown) => logsFromResponse(response),
+    }),
+    // GET /package/status/count?countStatus=outgoing -> a plain number (e.g. 3937): how many
+    // packages have that status (Home's stat cards). Reloaded after a payment is applied.
+    getPackageStatusCount: build.query<number | null, string>({
+      query: (countStatus) => ({ url: '/package/status/count', params: { countStatus } }),
+      transformResponse: (response: unknown) => totalFromResponse(response, ['count', 'Count', 'total', 'data', 'Data']),
+      providesTags: ['Payments'],
+    }),
+    // GET /commission/package/filter/count?companyId=: the company's commission total (Home's
+    // hero). POST is refused (405). Reloaded after a payment is applied, since applying can add
+    // commission.
+    getCommissionTotal: build.query<number | null, number>({
+      query: (companyId) => ({ url: '/commission/package/filter/count', params: { companyId } }),
+      transformResponse: (response: unknown) => {
+        if (__DEV__) console.log('[commission/package/filter/count] response:', response);
+        return totalFromResponse(response, [
+          'totalCommission',
+          'TotalCommission',
+          'commission',
+          'Commission',
+          'total',
+          'amount',
+          'count',
+          'data',
+          'Data',
+        ]);
+      },
+      providesTags: ['Payments'],
     }),
     // GET /payment/totalExcess?companyId&agentId&isConfirmed&isHold&status: the total amount still
     // available on the user's payments. Reloaded after a payment is applied ('Payments' tag).
@@ -332,6 +363,8 @@ export const {
   useLazyGetPaymentQuery,
   useLazySearchPaymentsByCustomerQuery,
   useGetTotalExcessQuery,
+  useGetCommissionTotalQuery,
+  useGetPackageStatusCountQuery,
   useGetPaymentLogsQuery,
   useApplyPaymentMutation,
   useGetPickupsQuery,

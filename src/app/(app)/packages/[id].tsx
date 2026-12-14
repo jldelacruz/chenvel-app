@@ -88,7 +88,7 @@ type DetailsProps = {
   onRetry?: () => void;
 };
 
-/** Package, Shipment, Sender and Receiver cards; empty values show as "-". */
+/** Package, Shipment, Sender, Receiver and Other cards; empty values show as "-". */
 function PackageDetails({ pkg, full, loading, note, onRetry }: DetailsProps) {
   const palette = usePalette();
   const compact = useCompactLayout();
@@ -99,7 +99,6 @@ function PackageDetails({ pkg, full, loading, note, onRetry }: DetailsProps) {
     ['Box #', pkg.boxno || '-'], // Always shown; "-" when there is none yet.
     ['Tracking #', full?.trackNo],
     ['Status', pkg.status ? <StatusBadge status={pkg.status} style={detailBadgeStyle} /> : null],
-    ['Date Created', formatDate(pkg.dateCreated)],
     ['Size', boxSize(pkg.equivalent || full?.equivalent, compact)], // REG / HLF in portrait.
     ['Destination', pkg.destination],
     ['Payable', full?.payable == null ? null : formatMoney(Number(full.payable) || 0)],
@@ -128,6 +127,7 @@ function PackageDetails({ pkg, full, loading, note, onRetry }: DetailsProps) {
     ['Address', full ? join(' ', full.receiverAddress, full.receiverTown, full.receiverCity, full.receiverState) : null],
     ['Postal Code', full?.receiverPostal],
   ];
+  const other: DetailRow[] = [['Date Created', formatDate(pkg.dateCreated)]];
 
   return (
     <>
@@ -135,6 +135,7 @@ function PackageDetails({ pkg, full, loading, note, onRetry }: DetailsProps) {
       <DetailSection title="Shipment" rows={shipment} />
       <DetailSection title="Sender" rows={sender} />
       <DetailSection title="Receiver" rows={receiver} />
+      <DetailSection title="Other" rows={other} />
       {loading ? (
         <View style={styles.message}>
           <ActivityIndicator accessibilityLabel="Loading sender and receiver details" />

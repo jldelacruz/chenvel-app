@@ -8,7 +8,7 @@ export type PackageFilter = {
 };
 
 /** How /package/filter can search. */
-export type PackageSearchBy = 'Box Number' | 'Tracking Number' | 'Sender Phone';
+export type PackageSearchBy = 'Box Number' | 'Box Number (Like)' | 'Tracking Number' | 'Sender Phone' | 'Sender Name';
 
 /** Unpaid packages for a box number, tracking number or sender's phone number. */
 export const unpaidPackages = (searchBy: PackageSearchBy, value: string): PackageFilter => ({
@@ -155,17 +155,32 @@ export const toPackageListFilter = (filter: PackagesFilter): PackageListFilter =
   return params;
 };
 
-/** How many filters are set (search by + search value count as one). */
+/** How many filters are set in the filter pop-up (the search bar's search isn't counted). */
 export const countPackagesFilters = (filter: PackagesFilter): number => {
   const { searchBy, searchValue, ...rest } = toPackageListFilter(filter);
-  return Object.keys(rest).length + (searchBy && searchValue ? 1 : 0);
+  return Object.keys(rest).length;
+};
+
+/**
+ * What "Search By" the Packages search text is, so the user doesn't have to choose it:
+ *   - letters only (and spaces, dots, ...): a sender name, matched anywhere in it ("lhealy");
+ *   - letters and digits: a box number, matched anywhere in it ("123FG327", or just "123FG");
+ *   - exactly 11 digits: a sender phone;
+ *   - any other digits: a tracking number.
+ */
+export const packageSearchByFor = (value: string): PackageSearchBy => {
+  const text = value.trim();
+  const hasLetter = /[a-z]/i.test(text);
+  const hasDigit = /\d/.test(text);
+  if (hasLetter && !hasDigit) return 'Sender Name';
+  if (hasLetter) return 'Box Number (Like)';
+  if (/^\d{11}$/.test(text)) return 'Sender Phone';
+  return 'Tracking Number';
 };
 
 // Choices of the packages filter. TODO: all assumed, except where noted; check them against the
 // web app's api/constants/lists.
 
-/** PACKAGE_FILTER_CATEGORY: the three /package/filter is known to accept. */
-export const PACKAGE_SEARCH_BY: PackageSearchBy[] = ['Box Number', 'Tracking Number', 'Sender Phone'];
 /** Island groups (same as the web app's ISLAND). */
 export const PACKAGE_ISLANDS = [
   { value: 1, label: 'NCR' },

@@ -153,17 +153,20 @@ export default function PaymentsScreen() {
           )}
 
           <View style={styles.footer}>
-            {hasSelection && (
-              <View style={styles.selection}>
-                <Text variant="bodyMedium" style={{ color: palette.muted }}>
-                  {selectedIds.length} selected
-                </Text>
-                <Button compact onPress={() => dispatch(clearSelectedPayments())}>
-                  Clear
-                </Button>
-              </View>
-            )}
-            <RowsPerPagePicker value={rowsPerPage} options={ROWS_PER_PAGE_OPTIONS} onChange={changeRowsPerPage} />
+            {/* Rows per page (and the selection count) on the left; the page arrows on the right. */}
+            <View style={styles.footerLeft}>
+              <RowsPerPagePicker value={rowsPerPage} options={ROWS_PER_PAGE_OPTIONS} onChange={changeRowsPerPage} />
+              {hasSelection && (
+                <View style={styles.selection}>
+                  <Text variant="bodyMedium" style={{ color: palette.muted }}>
+                    {selectedIds.length} selected
+                  </Text>
+                  <Button compact onPress={() => dispatch(clearSelectedPayments())}>
+                    Clear
+                  </Button>
+                </View>
+              )}
+            </View>
             <DataTable.Pagination page={page} numberOfPages={numberOfPages} onPageChange={setPage} label={pageLabel} />
           </View>
         </DataTable>
@@ -179,6 +182,7 @@ const styles = StyleSheet.create({
   message: { padding: 24, alignItems: 'center', gap: 12 },
   center: { textAlign: 'center' },
   stale: { opacity: 0.5 },
-  selection: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 'auto' },
+  footerLeft: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginRight: 'auto' },
+  selection: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', paddingLeft: 16 },
 });

@@ -6,7 +6,7 @@ import { radii, usePalette } from '@/theme';
 type Props = {
   title: string;
   subtitle?: string;
-  /** Icon in a light blue tile before the title (same icons as the Home menu cards). */
+  /** Icon in a light blue tile before the title (same icons as the drawer's menu). */
   icon?: string;
 };
 

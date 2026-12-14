@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CONTENT_MAX_WIDTH, radii, spacing, usePalette } from '@/theme';
 
+import { useAppDrawer } from './AppDrawer';
 import { PageHeader } from './PageHeader';
 
 // Phones already fade between pages (see src/app/(app)/_layout.tsx); web has no page animation,
@@ -29,6 +30,8 @@ type Props = {
   icon?: string;
   /** Back button above the title. Default on; Home turns it off. */
   back?: boolean;
+  /** Menu button (opens the app drawer) where the back button would be. Home uses it. */
+  menu?: boolean;
   /** Content up to 1040 wide instead of 480 (pages with tables). */
   wide?: boolean;
   /**
@@ -56,6 +59,7 @@ export function Screen({
   subtitle,
   icon,
   back = true,
+  menu = false,
   wide = false,
   fullWidth = false,
   headerRight,
@@ -97,11 +101,11 @@ export function Screen({
           ) : undefined
         }
       >
-        {(back || title || headerRight) && (
+        {(back || menu || title || headerRight) && (
           <View style={[styles.header, fullWidth && { paddingHorizontal: padding }]}>
-            {(back || headerRight) && (
+            {(back || menu || headerRight) && (
               <View style={styles.topRow}>
-                {back ? <BackButton /> : <View />}
+                {menu ? <MenuButton /> : back ? <BackButton /> : <View />}
                 {headerRight}
               </View>
             )}
@@ -125,16 +129,27 @@ export function Screen({
   );
 }
 
+/** White rounded square with a menu icon; opens the app drawer. */
+function MenuButton() {
+  const drawer = useAppDrawer();
+  return <HeaderButton icon="menu" label="Open menu" onPress={drawer.open} />;
+}
+
 /** White rounded square with a back arrow. */
 function BackButton() {
-  const palette = usePalette();
   // Opening a page directly (e.g. a web link) leaves nothing to go back to, so fall back to Home.
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  return <HeaderButton icon="arrow-left" label="Back" onPress={goBack} />;
+}
+
+/** White rounded square icon button at the top left of a page. */
+function HeaderButton({ icon, label, onPress }: { icon: string; label: string; onPress: () => void }) {
+  const palette = usePalette();
   return (
     <Pressable
-      onPress={goBack}
+      onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Back"
+      accessibilityLabel={label}
       hitSlop={6}
       android_ripple={{ color: palette.ripple, borderless: false }}
       style={({ pressed }) => [
@@ -142,7 +157,7 @@ function BackButton() {
         { backgroundColor: pressed ? palette.tint : palette.surface, borderColor: palette.border },
       ]}
     >
-      <Icon source="arrow-left" size={22} color={palette.ink} />
+      <Icon source={icon} size={22} color={palette.ink} />
     </Pressable>
   );
 }

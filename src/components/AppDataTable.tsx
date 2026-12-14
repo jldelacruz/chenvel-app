@@ -202,12 +202,15 @@ function Footer({ pagination: p, shownRows }: { pagination: DataTablePagination;
 
   return (
     <View style={styles.footer}>
+      {/* Rows per page on the left; the page arrows stay on the right. */}
       {p.rowsPerPageOptions && p.onRowsPerPageChange && (
-        <RowsPerPagePicker
-          value={p.rowsPerPage}
-          options={p.rowsPerPageOptions}
-          onChange={p.onRowsPerPageChange}
-        />
+        <View style={styles.footerLeft}>
+          <RowsPerPagePicker
+            value={p.rowsPerPage}
+            options={p.rowsPerPageOptions}
+            onChange={p.onRowsPerPageChange}
+          />
+        </View>
       )}
       <DataTable.Pagination page={p.page} numberOfPages={numberOfPages} onPageChange={p.onPageChange} label={label} />
     </View>
@@ -261,4 +264,5 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     paddingLeft: 16,
   },
+  footerLeft: { marginRight: 'auto' },
 });

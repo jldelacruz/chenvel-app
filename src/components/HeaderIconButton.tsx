@@ -9,13 +9,16 @@ type Props = {
   onPress: () => void;
   /** Number in a small blue badge on the corner (e.g. how many filters are set). Hidden when 0. */
   badge?: number;
+  /** Width and height. Default 44 (header); 50 next to a search field, to match its height. */
+  size?: number;
 };
 
 /**
- * 44×44 rounded-square button for a Screen's `headerRight`, the same look as the back button.
+ * Rounded-square icon button (44×44 by default), the same look as the back button; used for
+ * the lists' filter button next to their search button.
  * With a badge it turns light blue, to show that something is switched on.
  */
-export function HeaderIconButton({ icon, accessibilityLabel, onPress, badge = 0 }: Props) {
+export function HeaderIconButton({ icon, accessibilityLabel, onPress, badge = 0, size = 44 }: Props) {
   const palette = usePalette();
   const active = badge > 0;
   return (
@@ -29,6 +32,8 @@ export function HeaderIconButton({ icon, accessibilityLabel, onPress, badge = 0 
         style={({ pressed }) => [
           styles.button,
           {
+            width: size,
+            height: size,
             backgroundColor: pressed || active ? palette.tint : palette.surface,
             borderColor: active ? palette.primary : palette.border,
           },
@@ -46,8 +51,6 @@ export function HeaderIconButton({ icon, accessibilityLabel, onPress, badge = 0 
 
 const styles = StyleSheet.create({
   button: {
-    width: 44,
-    height: 44,
     borderRadius: radii.sm,
     borderWidth: 1,
     alignItems: 'center',

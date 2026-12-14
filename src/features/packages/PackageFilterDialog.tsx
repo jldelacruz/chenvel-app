@@ -9,7 +9,6 @@ import {
   PACKAGE_NO_APPROVED_ROLES,
   PACKAGE_ORIGINS,
   PACKAGE_PAYMENT_STATUSES,
-  PACKAGE_SEARCH_BY,
   PACKAGE_YES_NO,
   PACKAGE_YES_NO_SMALL,
   type PackagesFilter,
@@ -20,7 +19,6 @@ import { FilterDialog, FilterDialogBody, textOptions, withAll } from '@/componen
 import { FormRow } from '@/components/FormLayout';
 import { SelectField } from '@/components/SelectField';
 import { SwitchField } from '@/components/SwitchField';
-import { TextField } from '@/components/TextField';
 import { useAppSelector } from '@/store';
 import {
   useGetAgentsQuery,
@@ -38,7 +36,6 @@ type Props = {
   onDismiss: () => void;
 };
 
-const SEARCH_BY_OPTIONS = withAll('', textOptions(PACKAGE_SEARCH_BY));
 const ISLAND_OPTIONS = withAll(0, PACKAGE_ISLANDS);
 const ORIGIN_OPTIONS = withAll(0, PACKAGE_ORIGINS);
 const FORWARDER_OPTIONS = withAll(0, FORWARDERS);
@@ -73,22 +70,7 @@ function FilterForm({ filter, onApply, onDismiss }: Omit<Props, 'visible'>) {
 
   return (
     <FilterDialogBody onReset={() => onApply(defaultPackagesFilter)} onApply={apply} onCancel={onDismiss}>
-      <SelectField
-        label="Search By"
-        value={values.searchBy}
-        options={SEARCH_BY_OPTIONS}
-        onChange={(searchBy) => update({ searchBy })}
-      />
-      <TextField
-        label="Search"
-        icon="magnify"
-        placeholder={`Input ${values.searchBy ? values.searchBy.toLowerCase() : 'keyword'} ...`}
-        value={values.searchValue}
-        onChangeText={(searchValue) => update({ searchValue })}
-        onSubmitEditing={apply}
-        returnKeyType="search"
-        autoCapitalize="characters"
-      />
+      {/* Searching is done in the search bar on the Packages screen (Search By is worked out). */}
       <SwitchField
         label="Deleted Records Only"
         icon="delete-outline"

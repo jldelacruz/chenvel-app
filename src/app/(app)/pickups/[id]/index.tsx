@@ -181,8 +181,8 @@ function PickupDetails({
     ["Operator", record?.operator],
     ["Memo", record?.memo],
     ["Japanese Memo", record?.japanese || listed?.japanese],
-    ["Date Posted", formatDate(listed?.dateposted)],
     ["Created By", listed?.createdBy],
+    ["Date Posted", formatDate(listed?.dateposted)], // Last, like Date Created on the other screens.
   ];
 
   return (

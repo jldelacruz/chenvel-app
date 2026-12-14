@@ -92,11 +92,35 @@ export const PICKUP_PRIVATE_OPTIONS = [
   { value: 'NO', label: 'NO' },
 ];
 
-/** How many filters are set (search by + search value count as one). */
+/** How many filters are set in the filter pop-up (the search bar's search isn't counted). */
 export const countPickupFilters = (filter: PickupFilter): number =>
-  (Object.keys(defaultPickupFilter) as (keyof PickupFilter)[]).filter((key) =>
-    key === 'searchBy' ? false : key === 'searchValue' ? !!filter.searchValue.trim() : filter[key] !== defaultPickupFilter[key],
+  (Object.keys(defaultPickupFilter) as (keyof PickupFilter)[]).filter(
+    (key) => key !== 'searchBy' && key !== 'searchValue' && filter[key] !== defaultPickupFilter[key],
   ).length;
+
+/** A "Search By" value of PICKUP_SEARCH_BY ('Tracking Number', 'Client Name', 'Phone', ...). */
+export type PickupSearchBy = string;
+
+/**
+ * The three "Search By" options the Pickups search text could be meant for, most likely first.
+ * The server only searches one option at a time (and with none it ignores the text), so the
+ * screen searches all three and shows the first that has results.
+ *   - Any letter: a name: the client's, the operator's or the creator's.
+ *   - Digits: a tracking number (8 or 12 digits), a phone (10 or 11) or a postal code (7);
+ *     the one whose length fits goes first. Part of a number also matches.
+ */
+export const pickupSearchCandidates = (value: string): PickupSearchBy[] => {
+  const text = value.trim();
+  if (/[a-z]/i.test(text)) return ['Client Name', 'Operator', 'Created By'];
+  const digits = text.replace(/\D/g, '').length;
+  if (digits === 7) return ['Postal', 'Tracking Number', 'Phone'];
+  if (digits === 10 || digits === 11) return ['Phone', 'Tracking Number', 'Postal'];
+  return ['Tracking Number', 'Phone', 'Postal'];
+};
+
+/** The option's name as shown in the app (e.g. 'Phone' -> 'Client Phone'). */
+export const pickupSearchByLabel = (searchBy: PickupSearchBy): string =>
+  PICKUP_SEARCH_BY.find((option) => option.value === searchBy)?.label ?? searchBy;
 
 /** Forwarders (same ids as the web app). */
 export const FORWARDERS = [
