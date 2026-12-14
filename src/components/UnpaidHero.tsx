@@ -10,7 +10,7 @@ const UNPAID_COLORS = ['#FB923C', '#DC2626'] as const;
 
 /**
  * Home's unpaid banner, under the commission one: the user's unpaid total (see useUnpaidTotal).
- * Pressing it opens Packages showing the unpaid ones.
+ * Pressing it opens the Unpaid screen with the total of each status.
  */
 export function UnpaidHero() {
   const { total, loading } = useUnpaidTotal();
@@ -22,8 +22,8 @@ export function UnpaidHero() {
       icon="cash-clock"
       label="Unpaid"
       value={shown}
-      accessibilityLabel={loading ? 'Unpaid loading. View packages' : `Unpaid ${shown}. View packages`}
-      onPress={() => router.navigate({ pathname: '/packages', params: { paymentStatus: 'UNPAID' } })}
+      accessibilityLabel={loading ? 'Unpaid loading. View details' : `Unpaid ${shown}. View details`}
+      onPress={() => router.push('/unpaid')}
       colors={UNPAID_COLORS}
     />
   );

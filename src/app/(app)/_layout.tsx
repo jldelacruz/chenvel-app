@@ -41,6 +41,7 @@ export default function AppLayout() {
           <Stack.Screen name="orders/[id]/index" options={{ title: 'Order Details' }} />
           <Stack.Screen name="orders/[id]/edit" options={{ title: 'Edit Order' }} />
           <Stack.Screen name="commission" options={{ title: 'Commission' }} />
+          <Stack.Screen name="unpaid" options={{ title: 'Unpaid' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack>
       </AppDrawer>
