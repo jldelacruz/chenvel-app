@@ -6,6 +6,8 @@ import {
   type FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
 
+import { Platform } from 'react-native';
+
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/config';
 import {
   packagesFromResponse,
@@ -16,7 +18,7 @@ import {
   type PackagesResponse,
 } from '@/api/packages';
 import { logsFromResponse, type PaymentLog, type PaymentLogKind } from '@/api/paymentLogs';
-import type { Payment, PaymentApplication, PaymentFilter } from '@/api/payments';
+import type { Payment, PaymentApplication, PaymentFilter, ReceiptImage, ReceiptVerification } from '@/api/payments';
 import type {
   EmptyBoxesResponse,
   EmptyBoxFilter,
@@ -222,6 +224,24 @@ export const api = createApi({
       query: (body) => ({ url: '/payment/apply', method: 'POST', body }),
       invalidatesTags: (_result, error) => (error ? [] : ['Payments']),
     }),
+    // POST /payment/verify-receipt (multipart, field "image"): the server reads the receipt's amount
+    // and payor and looks for the user's available payment that matches. 404 = none found.
+    // The form is built here so the argument kept in the store stays plain data.
+    verifyReceipt: build.mutation<ReceiptVerification, ReceiptImage>({
+      queryFn: async (image, _api, _extraOptions, baseQuery) => {
+        const body = new FormData();
+        if (Platform.OS === 'web') {
+          const blob = await (await fetch(image.uri)).blob();
+          body.append('image', blob, image.name);
+        } else {
+          // React Native's way of attaching a file on the device.
+          body.append('image', { uri: image.uri, name: image.name, type: image.type } as unknown as Blob);
+        }
+        // Reading a receipt takes longer than an ordinary request.
+        const result = await baseQuery({ url: '/payment/verify-receipt', method: 'POST', body, timeout: 60_000 });
+        return result.error ? { error: result.error } : { data: result.data as ReceiptVerification };
+      },
+    }),
     // GET /pickup/filter?...filter&start=0&length=10 -> { data: Pickup[], total: number }
     getPickups: build.query<PickupsResponse, PickupsArgs>({
       query: ({ filter, start, length }) => ({
@@ -394,6 +414,7 @@ export const {
   useGetCitiesPhQuery,
   useLazySearchPackagesQuery,
   useGetPackageDetailsQuery,
+  useVerifyReceiptMutation,
 } = api;
 
 /** A short, user-facing message for a failed request. */
@@ -404,6 +425,9 @@ export function errorMessage(error: unknown): string {
   if (e && typeof e.status === 'number' && typeof e.data === 'string' && e.data.trim() && e.data.length < 200) {
     return e.data.trim();
   }
+  // Some endpoints answer errors as JSON: { message: "..." }.
+  const message = e && typeof e.status === 'number' ? (e.data as { message?: unknown } | null)?.message : undefined;
+  if (typeof message === 'string' && message.trim()) return message.trim();
   return `Something went wrong${e && typeof e.status === 'number' ? ` (${e.status})` : ''}. Please try again.`;
 }
 

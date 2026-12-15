@@ -1,7 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Snackbar, Text } from 'react-native-paper';
+import { Button, Snackbar, Text } from 'react-native-paper';
 
 import { packageDestination, toPayItemFromPackage, type Package, type ToPayItem } from '@/api/packages';
 import { customerPaymentFrom, packageApplications } from '@/api/payments';
@@ -12,6 +12,7 @@ import { InfoDialog } from '@/components/InfoDialog';
 import { ListCard } from '@/components/ListCard';
 import { Screen } from '@/components/Screen';
 import { PackageSearchField, usePackageSearch } from '@/features/payments/PackageSearch';
+import { ReceiptApplyDialog } from '@/features/payments/ReceiptApplyDialog';
 import { commissionPerPackage } from '@/features/payments/toPay';
 import { useAnimatedNumber } from '@/hooks/useAnimatedNumber';
 import { useCompactLayout } from '@/hooks/useCompactLayout';
@@ -56,6 +57,7 @@ export default function AutoApplyScreen() {
   const [notice, setNotice] = useState(''); // Snackbar text; empty = hidden.
   const [info, setInfo] = useState(''); // Info pop-up text; empty = hidden.
   const [errorPopup, setErrorPopup] = useState(''); // Error pop-up text; empty = hidden.
+  const [uploadOpen, setUploadOpen] = useState(false); // The Auto Apply via Receipt pop-up.
 
   const [searchPaymentsByCustomer] = useLazySearchPaymentsByCustomerQuery();
   const [getPayment] = useLazyGetPaymentQuery();
@@ -175,14 +177,15 @@ export default function AutoApplyScreen() {
           </BlockButton>
         }
       >
-        <View>
+        {/* The total on the left, Auto Apply via Receipt on the right. */}
+        <View style={styles.topRow}>
           {totalExcess.isError ? (
-            <Text variant="bodyMedium" style={{ color: palette.error }}>
+            <Text variant="bodyMedium" style={[styles.fill, { color: palette.error }]}>
               Couldn’t load the total available amount. {errorMessage(totalExcess.error)}
             </Text>
           ) : (
             // Label on top, the amount big under it, both on the left. Screen readers announce changes.
-            <View style={styles.total} accessibilityLiveRegion="polite">
+            <View style={[styles.total, styles.fill]} accessibilityLiveRegion="polite">
               <Text variant="bodyLarge" style={{ color: palette.muted }}>
                 {totalExcess.isFetching && totalExcess.data == null ? 'Total Available (loading…)' : 'Total Available'}
               </Text>
@@ -196,6 +199,9 @@ export default function AutoApplyScreen() {
               )}
             </View>
           )}
+          <Button mode="outlined" icon="upload" onPress={() => setUploadOpen(true)}>
+            Auto apply via receipt
+          </Button>
         </View>
 
         <PackageSearchField search={search} onSubmit={check} buttonIcon="magnify" buttonLabel="Search" />
@@ -246,6 +252,7 @@ export default function AutoApplyScreen() {
         onConfirm={(amount) => void applyAmount(amount)}
         onCancel={cancelAmount}
       />
+      <ReceiptApplyDialog visible={uploadOpen} onDismiss={() => setUploadOpen(false)} />
       <InfoDialog message={info} onDismiss={() => setInfo('')} />
       <InfoDialog message={errorPopup} onDismiss={() => setErrorPopup('')} tone="error" />
       <Snackbar visible={!!notice} onDismiss={() => setNotice('')} duration={2500}>
@@ -283,6 +290,7 @@ const packageRows = (pkg: Package, short: boolean): DetailRow[] => [
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   section: { gap: spacing.compactCard, marginTop: 10 },
   amount: { fontVariant: ['tabular-nums'] },
   total: { gap: 4, paddingVertical: 8 },

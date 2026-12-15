@@ -143,6 +143,30 @@ export const splitAcrossPayments = (
   return remaining > 0 ? null : entries;
 };
 
+/** A picked receipt image, ready to upload. `uri` is a file on the device (a blob/data address on web). */
+export type ReceiptImage = { uri: string; name: string; type: string };
+
+/**
+ * The answer of POST /payment/verify-receipt when a payment matches the receipt (PaymentViewDto;
+ * only the fields the app uses). No match comes back as an error (404) with a `message`.
+ */
+export type ReceiptVerification = {
+  found: true;
+  /** Whether the name read off the receipt matches the payment's payor. */
+  payorMatched: boolean;
+  payment: {
+    id: number;
+    payor: string;
+    amount: number | null;
+    /** What is still left to apply: the amount minus what was already applied. */
+    availableAmount: number | null;
+    referenceNo: number | null;
+    serialNo: string | null;
+    paymentDate: string | null;
+    status: string | null;
+  };
+};
+
 /**
  * A payment found by GET /payment/customerName?name=. The response isn't documented, so this reads
  * the likely fields: the payment id (`paymentId`, else `id`) and its available amount, which this
