@@ -7,7 +7,7 @@ import { useCompactLayout } from '@/hooks/useCompactLayout';
 import { useDisplayName } from '@/hooks/useDisplayName';
 import { useAppDispatch } from '@/store';
 import { logout } from '@/store/authSlice';
-import { fontFamilies, radii, shadows } from '@/theme';
+import { fontFamilies, radii, shadows, useFontScale } from '@/theme';
 
 /**
  * Signed-in user's agent name and icon in the top bar; pressing either opens a dropdown with
@@ -18,6 +18,7 @@ import { fontFamilies, radii, shadows } from '@/theme';
  */
 export function UserMenu() {
   const theme = useTheme();
+  const fontScale = useFontScale();
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -53,7 +54,7 @@ export function UserMenu() {
           label={initials}
           color={theme.colors.onSecondaryContainer}
           style={{ backgroundColor: theme.colors.secondaryContainer }}
-          labelStyle={styles.initials}
+          labelStyle={[styles.initials, { fontSize: 13 * fontScale }]}
         />
       ) : (
         <Icon source="account-circle-outline" size={30} color={theme.colors.onSurfaceVariant} />
@@ -107,7 +108,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   name: { fontFamily: fontFamilies.semibold },
-  initials: { fontFamily: fontFamilies.semibold, fontSize: 13, letterSpacing: 0.3 },
+  initials: { fontFamily: fontFamilies.semibold, letterSpacing: 0.3 }, // 13, times the font scale.
   menu: { borderRadius: radii.md, borderWidth: 1, boxShadow: shadows.dropdown },
 });
 

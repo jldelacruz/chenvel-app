@@ -49,7 +49,11 @@ type RowProps = {
  */
 export const PaymentRow = memo(function PaymentRow({ payment, selected, onToggle }: RowProps) {
   const palette = usePalette();
-  const onPrimary = useTheme().colors.onPrimary;
+  const { colors, fonts } = useTheme();
+  const onPrimary = colors.onPrimary;
+  // A bit smaller than body text (bodySmall's size) on body text's line height, so the lines still
+  // match; both from the theme, so they shrink with it on narrow phones.
+  const payorSize = { fontSize: fonts.bodySmall.fontSize, lineHeight: fonts.bodyMedium.lineHeight };
   // Phones / portrait: short names. Landscape and wide windows have room for the whole name.
   const compact = useCompactLayout();
   const text = { color: selected ? onPrimary : palette.ink };
@@ -77,7 +81,7 @@ export const PaymentRow = memo(function PaymentRow({ payment, selected, onToggle
           <Text
             variant="bodyMedium"
             numberOfLines={2}
-            style={[styles.payorName, text]}
+            style={[payorSize, text]}
             accessibilityLabel={payment.payor}
           >
             {compact ? truncate(payment.payor, MAX_PAYOR_LENGTH) : payment.payor}
@@ -135,8 +139,6 @@ const styles = StyleSheet.create({
   // lines of all columns match up.
   stack: { flex: 1, paddingVertical: 8 },
   right: { alignItems: 'flex-end' },
-  // A bit smaller than body text; the line height stays 20 so the lines still match.
-  payorName: { fontSize: 13, lineHeight: 20 },
   available: { fontFamily: fontFamilies.semibold },
   chevronButton: {
     width: 32,

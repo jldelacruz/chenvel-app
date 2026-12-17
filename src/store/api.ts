@@ -8,6 +8,13 @@ import {
 
 import { Platform } from 'react-native';
 
+import {
+  commissionDetailsFromResponse,
+  type CommissionDetailsPage,
+  type CommissionPageArgs,
+  type EmptyBoxCommission,
+  type PackageCommission,
+} from '@/api/commission';
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/config';
 import {
   packagesFromResponse,
@@ -211,6 +218,31 @@ export const api = createApi({
         totalFromResponse(response, ['totalCommission', 'commission', 'total', 'amount', 'count', 'data']),
       providesTags: ['Payments', 'Orders'],
     }),
+    // GET /commission/{package|emptybox}/details?CompanyId&Start&Length (DateReport left out: all
+    // dates): what the company earned commission on, one page. Its `total` is the commission sum,
+    // not a row count: the row count comes from getCommissionDetailsCount.
+    getPackageCommissions: build.query<CommissionDetailsPage<PackageCommission>, CommissionPageArgs>({
+      query: ({ companyId, start, length }) => ({
+        url: '/commission/package/details',
+        params: { CompanyId: companyId, Start: start, Length: length },
+      }),
+      transformResponse: commissionDetailsFromResponse<PackageCommission>,
+      providesTags: ['Payments', 'Orders'],
+    }),
+    getEmptyBoxCommissions: build.query<CommissionDetailsPage<EmptyBoxCommission>, CommissionPageArgs>({
+      query: ({ companyId, start, length }) => ({
+        url: '/commission/emptybox/details',
+        params: { CompanyId: companyId, Start: start, Length: length },
+      }),
+      transformResponse: commissionDetailsFromResponse<EmptyBoxCommission>,
+      providesTags: ['Payments', 'Orders'],
+    }),
+    // GET /commission/{package|emptybox}/details/count?CompanyId: how many rows the list has (a number).
+    getCommissionDetailsCount: build.query<number | null, { kind: CommissionKind; companyId: number }>({
+      query: ({ kind, companyId }) => ({ url: `/commission/${kind}/details/count`, params: { CompanyId: companyId } }),
+      transformResponse: (response: unknown) => totalFromResponse(response, ['count', 'total', 'data']),
+      providesTags: ['Payments', 'Orders'],
+    }),
     // GET /payment/totalExcess?companyId&agentId&isConfirmed&isHold&status: the total amount still
     // available on the user's payments. Reloaded after a payment is applied ('Payments' tag).
     getTotalExcess: build.query<number | null, TotalExcessArgs>({
@@ -384,6 +416,9 @@ export const {
   useLazySearchPaymentsByCustomerQuery,
   useGetTotalExcessQuery,
   useGetCommissionTotalQuery,
+  useGetCommissionDetailsCountQuery,
+  useGetEmptyBoxCommissionsQuery,
+  useGetPackageCommissionsQuery,
   useGetPackageStatusCountQuery,
   useGetUnpaidTotalQuery,
   useGetPaymentLogsQuery,

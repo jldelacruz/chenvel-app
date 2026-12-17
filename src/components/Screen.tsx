@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CONTENT_MAX_WIDTH, radii, spacing, usePalette } from '@/theme';
 
-import { useAppDrawer } from './AppDrawer';
 import { PageHeader } from './PageHeader';
 
 // Phones already fade between pages (see src/app/(app)/_layout.tsx); web has no page animation,
@@ -30,8 +29,6 @@ type Props = {
   icon?: string;
   /** Back button above the title. Default on; Home turns it off. */
   back?: boolean;
-  /** Menu button (opens the app drawer) where the back button would be. Home uses it. */
-  menu?: boolean;
   /** Content up to 1040 wide instead of 480 (pages with tables). */
   wide?: boolean;
   /**
@@ -61,7 +58,6 @@ export function Screen({
   subtitle,
   icon,
   back = true,
-  menu = false,
   wide = false,
   fullWidth = false,
   headerRight,
@@ -104,11 +100,11 @@ export function Screen({
           ) : undefined
         }
       >
-        {(back || menu || title || headerRight) && (
+        {(back || title || headerRight) && (
           <View style={[styles.header, fullWidth && { paddingHorizontal: padding }]}>
-            {(back || menu || headerRight) && (
+            {(back || headerRight) && (
               <View style={styles.topRow}>
-                {menu ? <MenuButton /> : back ? <BackButton /> : <View />}
+                {back ? <BackButton /> : <View />}
                 {headerRight}
               </View>
             )}
@@ -130,12 +126,6 @@ export function Screen({
       ) : null}
     </KeyboardAvoidingView>
   );
-}
-
-/** White rounded square with a menu icon; opens the app drawer. */
-function MenuButton() {
-  const drawer = useAppDrawer();
-  return <HeaderButton icon="menu" label="Open menu" onPress={drawer.open} />;
 }
 
 /** White rounded square with a back arrow. */

@@ -17,7 +17,7 @@ import { HeaderIconButton } from '@/components/HeaderIconButton';
 import { InlineSelect } from '@/components/InlineSelect';
 import { PrimaryIconButton } from '@/components/PrimaryIconButton';
 import { Screen } from '@/components/Screen';
-import { fieldStyles } from '@/components/TextField';
+import { useFieldContentStyle } from '@/components/TextField';
 import { packageColumns } from '@/features/packages/packageColumns';
 import { PackageFilterDialog } from '@/features/packages/PackageFilterDialog';
 import { useCompactLayout } from '@/hooks/useCompactLayout';
@@ -32,11 +32,13 @@ const STATUS_OPTIONS = [{ value: '', label: 'ALL' }, ...PACKAGE_STATUSES.map((s)
 const ROWS_PER_PAGE_OPTIONS = [5, 10, 25, 50]; // The first option is the default.
 
 export default function PackagesScreen() {
+  const fieldContent = useFieldContentStyle(); // Input text: 15px, smaller on narrow phones.
   const palette = usePalette();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(ROWS_PER_PAGE_OPTIONS[0]);
   // Set in the filter pop-up (the button at the top right); filtering happens on the server.
-  // Opened from a Home card (/packages?status=OUTGOING, or ?paymentStatus=UNPAID): show those.
+  // Opened from a Home or Unpaid card (/packages?status=OUTGOING, ?paymentStatus=UNPAID, or both):
+  // show those.
   // A later card press changes the params on this same screen, so follow them (adjusting state
   // while rendering, the React way to react to a changed prop).
   const params = useLocalSearchParams<{ status?: string; paymentStatus?: string }>();
@@ -110,7 +112,7 @@ export default function PackagesScreen() {
         <View style={styles.searchRow}>
           <TextInput
             style={[styles.searchInput, { backgroundColor: palette.surface }]}
-            contentStyle={fieldStyles.content}
+            contentStyle={fieldContent}
             mode="outlined"
             outlineColor={palette.border}
             label="Search packages"

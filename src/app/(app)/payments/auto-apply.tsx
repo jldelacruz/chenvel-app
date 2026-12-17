@@ -26,7 +26,7 @@ import {
   useLazyGetPaymentQuery,
   useLazySearchPaymentsByCustomerQuery,
 } from '@/store/api';
-import { fontFamilies, spacing, usePalette } from '@/theme';
+import { fontFamilies, radii, spacing, usePalette } from '@/theme';
 import { boxSize, formatMoney } from '@/utils/format';
 
 /** A confirmed package and the sender's payment found for it, waiting for the amount to apply. */
@@ -177,34 +177,47 @@ export default function AutoApplyScreen() {
           </BlockButton>
         }
       >
-        {/* The total on the left, Auto Apply via Receipt on the right. */}
-        <View style={styles.topRow}>
-          {totalExcess.isError ? (
-            <Text variant="bodyMedium" style={[styles.fill, { color: palette.error }]}>
-              Couldn’t load the total available amount. {errorMessage(totalExcess.error)}
+        {totalExcess.isError ? (
+          <Text variant="bodyMedium" style={{ color: palette.error }}>
+            Couldn’t load the total available amount. {errorMessage(totalExcess.error)}
+          </Text>
+        ) : (
+          // Label on top, the amount big under it, both on the left. Screen readers announce changes.
+          <View style={styles.total} accessibilityLiveRegion="polite">
+            <Text variant="bodyLarge" style={{ color: palette.muted }}>
+              {totalExcess.isFetching && totalExcess.data == null ? 'Total Available (loading…)' : 'Total Available'}
             </Text>
-          ) : (
-            // Label on top, the amount big under it, both on the left. Screen readers announce changes.
-            <View style={[styles.total, styles.fill]} accessibilityLiveRegion="polite">
-              <Text variant="bodyLarge" style={{ color: palette.muted }}>
-                {totalExcess.isFetching && totalExcess.data == null ? 'Total Available (loading…)' : 'Total Available'}
+            {/* Mounted once the total has loaded, so it counts only on later changes (not from 0). */}
+            {totalExcess.data == null ? (
+              <Text variant="displaySmall" style={[styles.totalAmount, { color: palette.primary }]}>
+                {formatMoney(0)}
               </Text>
-              {/* Mounted once the total has loaded, so it counts only on later changes (not from 0). */}
-              {totalExcess.data == null ? (
-                <Text variant="displaySmall" style={[styles.totalAmount, { color: palette.primary }]}>
-                  {formatMoney(0)}
-                </Text>
-              ) : (
-                <AnimatedTotal amount={totalExcess.data} />
-              )}
-            </View>
-          )}
-          <Button mode="outlined" icon="upload" onPress={() => setUploadOpen(true)}>
-            Auto apply via receipt
-          </Button>
-        </View>
+            ) : (
+              <AnimatedTotal amount={totalExcess.data} />
+            )}
+          </View>
+        )}
 
         <PackageSearchField search={search} onSubmit={check} buttonIcon="magnify" buttonLabel="Search" />
+
+        {/* The other way to apply: upload a receipt instead of searching a package. */}
+        <View style={styles.orRow}>
+          <View style={[styles.orLine, { backgroundColor: palette.border }]} />
+          <Text variant="labelLarge" style={{ color: palette.muted }}>
+            or
+          </Text>
+          <View style={[styles.orLine, { backgroundColor: palette.border }]} />
+        </View>
+        {/* Same box as the search field above: white, grey border, 14px corners, 50 tall. */}
+        <Button
+          mode="outlined"
+          icon="upload"
+          onPress={() => setUploadOpen(true)}
+          style={[styles.receiptButton, { backgroundColor: palette.surface, borderColor: palette.border }]}
+          contentStyle={styles.receiptButtonContent}
+        >
+          Auto apply via receipt
+        </Button>
 
         {found.length > 1 && (
           <View style={styles.section}>
@@ -290,7 +303,10 @@ const packageRows = (pkg: Package, short: boolean): DetailRow[] => [
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  orLine: { flex: 1, height: 1 },
+  receiptButton: { borderRadius: radii.sm },
+  receiptButtonContent: { height: 50 },
   section: { gap: spacing.compactCard, marginTop: 10 },
   amount: { fontVariant: ['tabular-nums'] },
   total: { gap: 4, paddingVertical: 8 },

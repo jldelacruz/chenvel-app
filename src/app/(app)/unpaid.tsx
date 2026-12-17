@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, Text } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
@@ -57,15 +58,27 @@ export default function UnpaidScreen() {
   );
 }
 
-/** White card: the status's icon and name on the left, its unpaid amount on the right. */
+/**
+ * White card: the status's icon and name on the left, its unpaid amount on the right. Pressing it
+ * opens Packages showing that status's unpaid packages.
+ */
 function StatusCard({ part }: { part: UnpaidPart }) {
   const palette = usePalette();
   const shown = money(part.amount, part.loading);
   return (
-    <View
-      style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border, boxShadow: shadows.card }]}
-      accessible
-      accessibilityLabel={`${part.status} unpaid ${part.loading ? 'loading' : shown}`}
+    <Pressable
+      onPress={() => router.navigate({ pathname: '/packages', params: { status: part.status, paymentStatus: 'UNPAID' } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${part.status} unpaid ${part.loading ? 'loading' : shown}. View packages`}
+      android_ripple={{ color: palette.ripple }}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.card,
+        {
+          backgroundColor: pressed ? palette.tint : palette.surface,
+          borderColor: hovered ? palette.primaryLight : palette.border,
+          boxShadow: shadows.card,
+        },
+      ]}
     >
       <View style={[styles.tile, { backgroundColor: palette.tint }]}>
         <Icon source={STATUS_ICONS[part.status] ?? 'package-variant'} size={22} color={palette.primary} />
@@ -81,14 +94,23 @@ function StatusCard({ part }: { part: UnpaidPart }) {
       <Text variant="titleLarge" style={[styles.cardAmount, { color: palette.ink }]}>
         {shown}
       </Text>
-    </View>
+      <Icon source="chevron-right" size={22} color={palette.muted} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   total: { gap: 4, paddingVertical: 8 },
   totalAmount: { fontFamily: fontFamilies.semibold, fontVariant: ['tabular-nums'] },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: radii.lg, borderWidth: 1 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
   tile: { width: 44, height: 44, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
   cardText: { flex: 1 },
   cardAmount: { fontFamily: fontFamilies.semibold, fontVariant: ['tabular-nums'] },

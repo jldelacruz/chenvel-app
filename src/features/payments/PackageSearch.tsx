@@ -4,7 +4,7 @@ import { HelperText, TextInput } from 'react-native-paper';
 
 import { packagesFromResponse, unpaidPackages, type Package } from '@/api/packages';
 import { PrimaryIconButton } from '@/components/PrimaryIconButton';
-import { fieldStyles } from '@/components/TextField';
+import { useFieldContentStyle } from '@/components/TextField';
 import { PACKAGE_SEARCH } from '@/features/payments/toPay';
 import { errorMessage, useLazySearchPackagesQuery } from '@/store/api';
 import { fontFamilies, usePalette } from '@/theme';
@@ -74,6 +74,7 @@ type FieldProps = {
 
 /** The number field with its button (+ by default) and the message under it. */
 export function PackageSearchField({ search, onSubmit, buttonIcon = 'plus', buttonLabel = 'Add' }: FieldProps) {
+  const fieldContent = useFieldContentStyle(); // Input text: 15px, smaller on narrow phones.
   const palette = usePalette();
   const isError = search.result?.type === 'error';
 
@@ -82,7 +83,7 @@ export function PackageSearchField({ search, onSubmit, buttonIcon = 'plus', butt
       <View style={styles.formRow}>
         <TextInput
           style={[styles.input, { backgroundColor: palette.surface }]}
-          contentStyle={fieldStyles.content}
+          contentStyle={fieldContent}
           mode="outlined"
           outlineColor={palette.border}
           label="Box, tracking or phone number *"

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 
-import { packageText, type Package, type PackageListItem } from '@/api/packages';
+import { packagePaymentStatusLabel, packageText, type Package, type PackageListItem } from '@/api/packages';
 import { detailBadgeStyle, DetailSection, type DetailRow } from '@/components/DetailRows';
 import { EmptyState } from '@/components/EmptyState';
 import { Panel } from '@/components/Panel';
@@ -101,7 +101,6 @@ function PackageDetails({ pkg, full, loading, note, onRetry }: DetailsProps) {
     ['Status', pkg.status ? <StatusBadge status={pkg.status} style={detailBadgeStyle} /> : null],
     ['Size', boxSize(pkg.equivalent || full?.equivalent, compact)], // REG / HLF in portrait.
     ['Destination', pkg.destination],
-    ['Payable', full?.payable == null ? null : formatMoney(Number(full.payable) || 0)],
   ];
   const sender: DetailRow[] = [
     ['Name', pkg.senderFullName || full?.senderFullName],
@@ -127,7 +126,12 @@ function PackageDetails({ pkg, full, loading, note, onRetry }: DetailsProps) {
     ['Address', full ? join(' ', full.receiverAddress, full.receiverTown, full.receiverCity, full.receiverState) : null],
     ['Postal Code', full?.receiverPostal],
   ];
-  const other: DetailRow[] = [['Date Created', formatDate(pkg.dateCreated)]];
+  const paymentStatus = packagePaymentStatusLabel(full?.paymentStatus);
+  const other: DetailRow[] = [
+    ['Payable', full?.payable == null ? null : formatMoney(Number(full.payable) || 0)],
+    ['Payment Status', paymentStatus ? <StatusBadge status={paymentStatus} style={detailBadgeStyle} /> : null],
+    ['Date Created', formatDate(pkg.dateCreated)],
+  ];
 
   return (
     <>

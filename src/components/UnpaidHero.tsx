@@ -9,7 +9,7 @@ import { HeroBanner } from './HeroBanner';
 const UNPAID_COLORS = ['#FB923C', '#DC2626'] as const;
 
 /**
- * Home's unpaid banner, under the commission one: the user's unpaid total (see useUnpaidTotal).
+ * Home's unpaid banner, beside the commission one: the user's unpaid total (see useUnpaidTotal).
  * Pressing it opens the Unpaid screen with the total of each status.
  */
 export function UnpaidHero() {

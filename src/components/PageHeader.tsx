@@ -7,7 +7,7 @@ import { radii, usePalette } from '@/theme';
 type Props = {
   title: string;
   subtitle?: string;
-  /** Icon in a light blue tile before the title (same icons as the drawer's menu). */
+  /** Icon in a light blue tile before the title (same icons as Home's menu cards). */
   icon?: string;
   /** Shown at the right end of the title's row (e.g. a small dropdown). */
   titleRight?: ReactNode;

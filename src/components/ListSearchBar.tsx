@@ -6,7 +6,7 @@ import type { MultiSearch } from '@/hooks/useMultiSearch';
 import { usePalette } from '@/theme';
 
 import { PrimaryIconButton } from './PrimaryIconButton';
-import { fieldStyles } from './TextField';
+import { useFieldContentStyle } from './TextField';
 
 type Props = {
   search: MultiSearch;
@@ -27,6 +27,7 @@ type Props = {
  * "Search in:" chip per option the text was tried with and its count; tap one to show it.
  */
 export function ListSearchBar({ search, label, placeholder, optionLabel, onChange, trailing }: Props) {
+  const fieldContent = useFieldContentStyle(); // Input text: 15px, smaller on narrow phones.
   const palette = usePalette();
   const submit = () => {
     search.submit();
@@ -38,7 +39,7 @@ export function ListSearchBar({ search, label, placeholder, optionLabel, onChang
       <View style={styles.row}>
         <TextInput
           style={[styles.input, { backgroundColor: palette.surface }]}
-          contentStyle={fieldStyles.content}
+          contentStyle={fieldContent}
           mode="outlined"
           outlineColor={palette.border}
           label={label}

@@ -38,6 +38,8 @@ export type Package = {
   receiverPostal?: string;
   boxno: string;
   payable: number;
+  /** "UNPAID", or "WITH REPORT" once paid (shown as PAID, see packagePaymentStatusLabel). */
+  paymentStatus?: string;
 };
 
 /** Receiver's address, town, city, state and postal code on one line (blank parts skipped). */
@@ -195,12 +197,16 @@ export const PACKAGE_ISLANDS = [
 export const PACKAGE_ORIGINS = [{ value: 116, label: 'JAPAN' }];
 /** REPORT_STATUS. "PAID" is only the label: the server knows it as "WITH REPORT". */
 /** Package statuses, in the order a package goes through them (sent as `status`). */
-export const PACKAGE_STATUSES = ['PACKING LIST', 'REMAINING', 'OUTGOING', 'DELIVERED'];
+export const PACKAGE_STATUSES = ['PACKING LIST', 'WITH DR', 'REMAINING', 'OUTGOING', 'DELIVERED'];
 
 export const PACKAGE_PAYMENT_STATUSES = [
   { value: 'UNPAID', label: 'UNPAID' },
   { value: 'WITH REPORT', label: 'PAID' },
 ];
+
+/** A payment status as shown to the user: "WITH REPORT" -> "PAID"; others as they are. */
+export const packagePaymentStatusLabel = (value: string | null | undefined): string =>
+  PACKAGE_PAYMENT_STATUSES.find((option) => option.value === value)?.label ?? value ?? '';
 /** YES_NO ("Fragile?"). */
 export const PACKAGE_YES_NO = ['YES', 'NO'];
 /** YES_NO_SMALL ("Approved?"). */

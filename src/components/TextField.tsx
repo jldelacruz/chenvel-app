@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { HelperText, TextInput } from 'react-native-paper';
 
-import { fontFamilies, usePalette } from '@/theme';
+import { fontFamilies, useFontScale, usePalette } from '@/theme';
 
 type Props = Omit<ComponentProps<typeof TextInput>, 'error' | 'mode'> & {
   /** Error text under the field; also outlines the field in red. */
@@ -18,6 +18,7 @@ type Props = Omit<ComponentProps<typeof TextInput>, 'error' | 'mode'> & {
  */
 export function TextField({ error, icon, style, multiline, ...props }: Props) {
   const palette = usePalette();
+  const contentStyle = useFieldContentStyle();
   return (
     <View>
       <TextInput
@@ -28,7 +29,7 @@ export function TextField({ error, icon, style, multiline, ...props }: Props) {
         placeholderTextColor={palette.placeholder}
         left={icon ? <TextInput.Icon icon={icon} color={palette.muted} size={20} /> : undefined}
         style={[{ backgroundColor: palette.surface }, multiline && styles.multiline, style]}
-        contentStyle={styles.content}
+        contentStyle={contentStyle}
         {...props}
       />
       {!!error && (
@@ -42,11 +43,19 @@ export function TextField({ error, icon, style, multiline, ...props }: Props) {
 
 /** Shared look for Paper TextInputs that can't use TextField (e.g. with their own buttons). */
 export const fieldStyles = StyleSheet.create({
-  content: { fontFamily: fontFamilies.medium, fontSize: 15 },
+  content: { fontFamily: fontFamilies.medium }, // Size: see useFieldContentStyle.
 });
 
+/**
+ * `contentStyle` for a Paper TextInput: medium weight at 15px, smaller on narrow phones (see
+ * useFontScale). Paper doesn't take the input's size from the theme (it falls back to 16).
+ */
+export function useFieldContentStyle() {
+  const scale = useFontScale();
+  return [fieldStyles.content, { fontSize: 15 * scale }];
+}
+
 const styles = StyleSheet.create({
-  content: fieldStyles.content,
   multiline: { minHeight: 96 },
   error: { paddingHorizontal: 4 },
 });

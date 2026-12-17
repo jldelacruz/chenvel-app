@@ -14,7 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { Provider as ReduxProvider } from 'react-redux';
 
-import { navDarkTheme, navLightTheme, paperDarkTheme, paperLightTheme } from '@/theme';
+import { navDarkTheme, navLightTheme, paperThemeFor, useFontScale } from '@/theme';
 import { store, useAppDispatch, useAppSelector } from '@/store';
 import { logout, restoreSession } from '@/store/authSlice';
 import { ThemeModeProvider, useThemeMode } from '@/theme/ThemeModeProvider';
@@ -69,7 +69,8 @@ function ThemedApp() {
     return () => clearTimeout(timer);
   }, [expiresAt, dispatch]);
 
-  const theme = isDark ? paperDarkTheme : paperLightTheme;
+  // Narrow phones in portrait get smaller text, so long labels don't wrap onto a second line.
+  const theme = paperThemeFor(isDark, useFontScale());
 
   // Wait for the saved "Remember me" sign-in so a remembered user never sees the login screen flash.
   if (!ready) return null;

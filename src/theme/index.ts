@@ -1,4 +1,5 @@
 import { DarkTheme as NavDarkTheme, DefaultTheme as NavLightTheme } from 'expo-router';
+import { useWindowDimensions } from 'react-native';
 import { MD3DarkTheme, MD3LightTheme, useTheme, type MD3Theme } from 'react-native-paper';
 
 // Plus Jakarta Sans, loaded in src/app/_layout.tsx. Each weight is its own font family, so styles
@@ -147,17 +148,58 @@ const fonts: MD3Theme['fonts'] = {
   labelSmall: font(fontFamilies.semibold, 12, 16),
 };
 
+/** Below this window width, in portrait (phones), the type scale shrinks with the width... */
+const NARROW_WIDTH = 430;
+/** ...to at most this much of the normal size (a 344-wide phone and narrower). */
+const MIN_FONT_SCALE = 0.8;
+
+/**
+ * How much to shrink text for a portrait window this wide, so text is smaller on narrow phones and
+ * long labels stay on one line: 1 at 430 and wider (or in landscape), down to 0.8. Rounded down to
+ * 0.05 steps (e.g. 412 wide -> 0.95, 393 -> 0.9, 375 -> 0.85, 360 -> 0.8), so resizing a browser
+ * window doesn't rebuild the theme on every pixel.
+ */
+export function fontScaleFor(width: number, height: number): number {
+  if (width >= NARROW_WIDTH || height <= width) return 1;
+  const scale = Math.max(MIN_FONT_SCALE, width / NARROW_WIDTH);
+  return Math.floor(scale * 20) / 20;
+}
+
+/**
+ * The current font scale (see fontScaleFor), for the few styles with their own font size instead
+ * of a theme variant: multiply the size by it.
+ */
+export function useFontScale(): number {
+  const { width, height } = useWindowDimensions();
+  return fontScaleFor(width, height);
+}
+
+/** The type scale with every size and line height multiplied by `scale`. */
+function scaledFonts(scale: number): MD3Theme['fonts'] {
+  if (scale === 1) return fonts;
+  const scaled: Record<string, unknown> = { ...fonts };
+  for (const [variant, value] of Object.entries(fonts)) {
+    if (!('fontSize' in value)) continue; // `default` has no size.
+    scaled[variant] = {
+      ...value,
+      fontSize: Math.round(value.fontSize * scale * 2) / 2,
+      lineHeight: Math.round(value.lineHeight * scale),
+    };
+  }
+  return scaled as MD3Theme['fonts'];
+}
+
 const ROUNDNESS = 14; // Inputs get 14px corners.
 
 /**
  * Paper theme from a palette. Every colour Paper uses is set, because its defaults are purple-tinted
  * and would show in dialogs, menus and the date / time pickers.
  */
-function paperTheme(base: MD3Theme, p: Palette): MD3Theme {
+function paperTheme(base: MD3Theme, p: Palette, fontScale = 1): MD3Theme {
   return {
     ...base,
     roundness: ROUNDNESS,
-    fonts,
+    fonts: scaledFonts(fontScale),
     colors: {
       ...base.colors,
       primary: p.primary,
@@ -204,6 +246,20 @@ function paperTheme(base: MD3Theme, p: Palette): MD3Theme {
 
 export const paperLightTheme = paperTheme(MD3LightTheme, lightPalette);
 export const paperDarkTheme = paperTheme(MD3DarkTheme, darkPalette);
+
+const scaledThemes = new Map<string, MD3Theme>();
+
+/** The Paper theme for this mode and font scale (see fontScaleFor); built once per pair. */
+export function paperThemeFor(isDark: boolean, fontScale: number): MD3Theme {
+  if (fontScale === 1) return isDark ? paperDarkTheme : paperLightTheme;
+  const key = `${isDark}-${fontScale}`;
+  let theme = scaledThemes.get(key);
+  if (!theme) {
+    theme = isDark ? paperTheme(MD3DarkTheme, darkPalette, fontScale) : paperTheme(MD3LightTheme, lightPalette, fontScale);
+    scaledThemes.set(key, theme);
+  }
+  return theme;
+}
 
 // Keep navigation chrome (screen background, borders, fonts) in sync with the Paper theme.
 function toNavTheme<T extends typeof NavLightTheme>(nav: T, paper: MD3Theme): T {

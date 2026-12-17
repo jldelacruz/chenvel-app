@@ -85,13 +85,11 @@ export default function PickupsScreen() {
           />
         }
         {...pull}
-        footer={
-          // Opens the form for a new pickup.
-          <BlockButton icon="calendar-plus" iconPosition="left" onPress={() => router.push('/pickups/new')}>
-            Schedule a Pickup
-          </BlockButton>
-        }
       >
+        {/* Opens the form for a new pickup; above the search, where it's seen first. */}
+        <BlockButton icon="calendar-plus" iconPosition="left" onPress={() => router.push('/pickups/new')}>
+          Schedule a Pickup
+        </BlockButton>
         <ListSearchBar
           search={search}
           label="Search pickups"

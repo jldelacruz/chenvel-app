@@ -80,13 +80,11 @@ export default function OrdersScreen() {
           />
         }
         {...pull}
-        footer={
-          // Opens the form for a new order.
-          <BlockButton icon="cart-plus" iconPosition="left" onPress={() => router.push('/orders/new')}>
-            Order a Box
-          </BlockButton>
-        }
       >
+        {/* Opens the form for a new order; above the search, where it's seen first. */}
+        <BlockButton icon="cart-plus" iconPosition="left" onPress={() => router.push('/orders/new')}>
+          Order a Box
+        </BlockButton>
         <ListSearchBar
           search={search}
           label="Search orders"

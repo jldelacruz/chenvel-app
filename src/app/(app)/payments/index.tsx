@@ -11,7 +11,7 @@ import { Panel } from '@/components/Panel';
 import { PrimaryIconButton } from '@/components/PrimaryIconButton';
 import { RowsPerPagePicker } from '@/components/RowsPerPagePicker';
 import { Screen } from '@/components/Screen';
-import { fieldStyles } from '@/components/TextField';
+import { useFieldContentStyle } from '@/components/TextField';
 import { TotalAmount } from '@/components/TotalAmount';
 import { PaymentRow, PaymentsHeader } from '@/features/payments/PaymentRow';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
@@ -28,6 +28,7 @@ import { usePalette } from '@/theme';
 const ROWS_PER_PAGE_OPTIONS = [6, 10, 25, 50]; // The first option is the default.
 
 export default function PaymentsScreen() {
+  const fieldContent = useFieldContentStyle(); // Input text: 15px, smaller on narrow phones.
   const palette = usePalette();
   const dispatch = useAppDispatch();
   // Phones and portrait windows: the date sits above the payor name, and the two amounts share a column.
@@ -97,7 +98,7 @@ export default function PaymentsScreen() {
       <View style={styles.searchRow}>
         <TextInput
           style={[styles.searchInput, { backgroundColor: palette.surface }]}
-          contentStyle={fieldStyles.content}
+          contentStyle={fieldContent}
           mode="outlined"
           outlineColor={palette.border}
           label="Search payor"
